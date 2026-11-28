@@ -36,10 +36,36 @@ The script reads `.env` for scaffolding; the running API still reads its connect
 
 ## Authentication flow
 
-- `GET /api/auth/csrf` returns a request token and sets an antiforgery cookie. Send credentials with cookies enabled.
+- `GET /api/auth/csrf` returns a request token in `data.requestToken` and its header name in `data.headerName`, and sets an antiforgery cookie. Send credentials with cookies enabled.
 - `POST /api/auth/register` accepts `{ "userName": "...", "password": "..." }`, requires the CSRF header, and creates an account without roles. A duplicate username returns HTTP 409.
 - Send the token in `X-CSRF-TOKEN` when calling `POST /api/auth/login` with `{ "userName": "...", "password": "..." }`. A successful login sets a Secure, HttpOnly, SameSite=Strict JWT cookie. Fetch a new CSRF token after signing in.
-- `GET /api/auth/me` returns the current user and roles. `POST /api/auth/logout` revokes the server-side session and deletes the cookie; send the CSRF header. Fetch another CSRF token after logout.
+- `GET /api/auth/me` returns the current user and roles in `data`. `POST /api/auth/logout` revokes the server-side session and deletes the cookie; send the CSRF header. Fetch another CSRF token after logout.
 - JWT expires after 30 minutes; there is no refresh-token flow. The database session and current roles are checked on every authenticated request.
 
 Use `IStoredProcedureExecutor` through dependency injection for parameterized stored procedures. Its query method maps the first result set and exposes output parameter values after the reader closes. It does not currently support shared transactions or multiple result sets. Authentication dependencies are registered by `AddAuthFeature()`.
+
+## API conventions and shared helpers
+
+Return `ApiResponse<T>.Ok(data)` for successful responses with a body. Use `ApiResponse<T>.Fail(message, errors, traceId)` for errors that already have a response body. JSON uses camel case:
+
+```json
+{ "success": true, "data": { "id": 1 }, "pagination": { "page": 1, "pageSize": 1, "totalItems": 1, "totalPages": 1 }, "message": null, "errors": null, "traceId": null }
+```
+
+```json
+{ "success": false, "data": null, "pagination": { "page": 1, "pageSize": 1, "totalItems": 0, "totalPages": 0 }, "message": "Validation failed.", "errors": { "field": ["Invalid value."] }, "traceId": "request-id" }
+```
+
+This changes the existing CSRF and `me` response bodies: clients must read their payload from `data`. HTTP 204 responses remain bodyless; registration currently returns a bodyless HTTP 201 on success. Error responses include a request trace ID. Automatic request-model validation, CSRF failures, and otherwise empty 4xx/5xx status responses use the same envelope. `GlobalExceptionHandler` logs unhandled exceptions and returns a generic HTTP 500 without exposing exception details. Responses that have already started cannot be replaced by the handler.
+
+Every response envelope includes `pagination`. `Ok` treats a non-null result as a single item; null results and errors use an empty count. For a list, use `OkPage` so `data` is the list and `pagination` describes the full result:
+
+```csharp
+return Ok(ApiResponse<EmployeeDto>.OkPage(items, pageNumber, pageSize, totalItems));
+```
+
+Pages are one-based. `items` contains the requested page, while `totalItems` is the count before pagination; `totalPages` is calculated from that count and page size. Both page and page size must be positive, and total items must be nonnegative. The wrapper does not query or paginate data; the service or stored procedure must do that and validate any application-specific page-size limits.
+
+Keep feature logic and private reader mapper methods in their respective services. Declare SQL parameter arrays before calling `IStoredProcedureExecutor`; use explicit SQL types and retain output parameter instances when their values are needed after execution. Keep shared infrastructure in `Common/` and registration or pipeline setup in `Infrastructure/`.
+
+For local verification, run `dotnet build BackEnd.sln --no-restore` and `dotnet format BackEnd.sln --no-restore --verify-no-changes`. The format check applies to the whole solution; omit `--no-restore` when dependencies have not yet been restored. Database-backed flows require an installed schema and a reachable SQL Server.

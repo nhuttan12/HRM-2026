@@ -26,16 +26,16 @@ public sealed class RegistrationService(
         var passwordHash = hasher.HashPassword(user, request.Password);
         var created = new SqlParameter("@Created", SqlDbType.Bit) { Direction = ParameterDirection.Output };
 
+        SqlParameter[] parameters =
+        [
+            new("@UserName", SqlDbType.NVarChar, -1) { Value = name },
+            new("@NormalizedUserName", SqlDbType.NVarChar, -1) { Value = name.ToUpperInvariant() },
+            new("@PasswordHash", SqlDbType.NVarChar, -1) { Value = passwordHash },
+            created
+        ];
+
         // The procedure checks username uniqueness and reports whether the account was created.
-        await procedures.ExecuteAsync(
-            "dbo.Auth_RegisterUser",
-            [
-                new SqlParameter("@UserName", SqlDbType.NVarChar, -1) { Value = name },
-                new SqlParameter("@NormalizedUserName", SqlDbType.NVarChar, -1) { Value = name.ToUpperInvariant() },
-                new SqlParameter("@PasswordHash", SqlDbType.NVarChar, -1) { Value = passwordHash },
-                created
-            ],
-            cancellationToken);
+        await procedures.ExecuteAsync("dbo.Auth_RegisterUser", parameters, cancellationToken);
 
         return created.Value is true ? RegistrationStatus.Success : RegistrationStatus.UserNameExists;
     }

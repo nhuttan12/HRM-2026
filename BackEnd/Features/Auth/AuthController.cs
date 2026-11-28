@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using BackEnd.Common.Responses;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,7 +21,7 @@ public sealed class AuthController(
     {
         // Issue a request token paired with an antiforgery cookie for subsequent POST requests.
         var tokens = antiforgery.GetAndStoreTokens(HttpContext);
-        return Ok(new { requestToken = tokens.RequestToken, headerName = tokens.HeaderName });
+        return Ok(ApiResponse<object>.Ok(new { requestToken = tokens.RequestToken, headerName = tokens.HeaderName }));
     }
 
     [AllowAnonymous]
@@ -48,7 +49,8 @@ public sealed class AuthController(
         return result switch
         {
             RegistrationStatus.InvalidInput => BadRequest(),
-            RegistrationStatus.UserNameExists => Conflict(new { error = "Username already exists." }),
+            RegistrationStatus.UserNameExists => Conflict(ApiResponse<object>.Fail("Username already exists.",
+                traceId: HttpContext.TraceIdentifier)),
             _ => StatusCode(StatusCodes.Status201Created)
         };
     }
@@ -56,12 +58,12 @@ public sealed class AuthController(
     [Authorize]
     [HttpGet("me")]
     // Authentication middleware has already checked the session and attached current roles.
-    public IActionResult Me() => Ok(new
+    public IActionResult Me() => Ok(ApiResponse<object>.Ok(new
     {
         id = User.FindFirstValue(ClaimTypes.NameIdentifier),
         userName = User.Identity?.Name,
         roles = User.FindAll(ClaimTypes.Role).Select(x => x.Value)
-    });
+    }));
 
     [Authorize]
     [HttpPost("logout")]

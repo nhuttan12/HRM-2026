@@ -1,5 +1,8 @@
 using BackEnd.Common.Data;
+using BackEnd.Common.Exceptions;
+using BackEnd.Common.Responses;
 using BackEnd.Features.Auth;
+using Microsoft.AspNetCore.Mvc;
 
 namespace BackEnd.Infrastructure;
 
@@ -12,7 +15,21 @@ public static class ApplicationServiceCollectionExtensions
         // Register shared framework, database, and feature-specific services.
         services.AddOpenApi();
         services.AddProblemDetails();
-        services.AddControllers();
+        services.AddExceptionHandler<GlobalExceptionHandler>();
+        services.AddControllers().ConfigureApiBehaviorOptions(options =>
+        {
+            options.SuppressMapClientErrors = true;
+            options.InvalidModelStateResponseFactory = context =>
+            {
+                var errors = context.ModelState
+                    .Where(entry => entry.Value?.Errors.Count > 0)
+                    .ToDictionary(entry => entry.Key, entry => entry.Value!.Errors
+                        .Select(error => string.IsNullOrEmpty(error.ErrorMessage) ? "Invalid value." : error.ErrorMessage)
+                        .ToArray());
+                return new BadRequestObjectResult(ApiResponse<object>.Fail("Validation failed.", errors,
+                    context.HttpContext.TraceIdentifier));
+            };
+        });
         services.AddDataAccess();
         services.AddAuthFeature(configuration);
 

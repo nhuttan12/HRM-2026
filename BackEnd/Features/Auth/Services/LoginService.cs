@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using BackEnd.Common.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
@@ -24,14 +25,17 @@ public sealed class LoginService(
         }
 
         // Normalize the login name in the same way as registration before searching.
+        SqlParameter[] searchParameters =
+        [
+            new("@NormalizedUserName", SqlDbType.NVarChar, -1)
+            {
+                Value = request.UserName.Trim().ToUpperInvariant()
+            }
+        ];
         var users = await procedures.QueryAsync(
             "dbo.Auth_FindUserByNormalizedName",
-            reader => new AuthUser(
-                reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetBoolean(3),
-                reader.GetInt32(4),
-                reader.IsDBNull(5) ? null : DateTime.SpecifyKind(reader.GetDateTime(5), DateTimeKind.Utc)),
-            [new SqlParameter("@NormalizedUserName", SqlDbType.NVarChar, -1)
-                { Value = request.UserName.Trim().ToUpperInvariant() }],
+            MapAuthUser,
+            searchParameters,
             cancellationToken);
 
         // Inactive and temporarily locked accounts cannot start a new session.
@@ -45,9 +49,13 @@ public sealed class LoginService(
         if (hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password) ==
             PasswordVerificationResult.Failed)
         {
+            SqlParameter[] failureParameters =
+            [
+                new("@UserId", SqlDbType.BigInt) { Value = user.Id }
+            ];
             await procedures.ExecuteAsync(
                 "dbo.Auth_RecordLoginFailure",
-                [new SqlParameter("@UserId", SqlDbType.BigInt) { Value = user.Id }],
+                failureParameters,
                 cancellationToken);
             return new(LoginStatus.InvalidCredentials);
         }
@@ -57,4 +65,12 @@ public sealed class LoginService(
         var sessionId = await sessions.CreateAsync(user.Id, expiry, cancellationToken);
         return new(LoginStatus.Success, tokens.Create(user, sessionId, expiry), expiry);
     }
+
+    private static AuthUser MapAuthUser(DbDataReader reader) => new(
+        reader.GetInt64(0),
+        reader.GetString(1),
+        reader.GetString(2),
+        reader.GetBoolean(3),
+        reader.GetInt32(4),
+        reader.IsDBNull(5) ? null : DateTime.SpecifyKind(reader.GetDateTime(5), DateTimeKind.Utc));
 }

@@ -1,3 +1,4 @@
+using BackEnd.Common.Responses;
 using Microsoft.AspNetCore.Antiforgery;
 
 namespace BackEnd.Features.Auth;
@@ -18,7 +19,8 @@ public sealed class AntiforgeryValidationMiddleware(RequestDelegate next)
             catch (AntiforgeryValidationException)
             {
                 context.Response.StatusCode = 400;
-                await context.Response.WriteAsJsonAsync(new { error = "Invalid CSRF token." });
+                await context.Response.WriteAsJsonAsync(ApiResponse<object>.Fail("Invalid CSRF token.",
+                    traceId: context.TraceIdentifier));
                 return;
             }
         }
