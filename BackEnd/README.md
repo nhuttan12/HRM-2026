@@ -44,6 +44,15 @@ The script reads `.env` for scaffolding; the running API still reads its connect
 
 Use `IStoredProcedureExecutor` through dependency injection for parameterized stored procedures. Its query method maps the first result set and exposes output parameter values after the reader closes. It does not currently support shared transactions or multiple result sets. Authentication dependencies are registered by `AddAuthFeature()`.
 
+## Adding an API
+
+1. Identify the feature and inspect its existing code and the SQL objects in `../Script/script.sql`. Place the API under `Features/<Feature>/`, following the existing feature structure. Use the feature's controller and models, adding them when needed.
+2. Define the request and response models and the endpoint contract. Keep the controller responsible for HTTP handling; put each function's business logic in its own service file under the feature's `Services/` directory.
+3. Reuse existing stored procedures, functions, and views where appropriate. Add or update these SQL objects in `../Script/script.sql` using `CREATE OR ALTER` and the batch separation required by SQL Server. A stored procedure should compose the relevant functions and views; the service calls the stored procedure rather than calling those objects directly. Keep table schema changes in versioned SQL migrations as described in Setup.
+4. Inject `IStoredProcedureExecutor` into the service. Declare parameters with explicit SQL types, call the stored procedure, and map results in private service methods. Account for the executor's first-result-set and transaction limitations described above.
+5. Register the service in the feature's service collection extension, and ensure the feature registration is included in `Infrastructure/`. Connect the controller action to the service and use the response conventions below.
+6. Apply the SQL script to the development database, then verify the endpoint and relevant database behavior. Run the build and format checks described below; database-backed verification requires a reachable SQL Server.
+
 ## API conventions and shared helpers
 
 Return `ApiResponse<T>.Ok(data)` for successful responses with a body. Use `ApiResponse<T>.Fail(message, errors, traceId)` for errors that already have a response body. JSON uses camel case:
