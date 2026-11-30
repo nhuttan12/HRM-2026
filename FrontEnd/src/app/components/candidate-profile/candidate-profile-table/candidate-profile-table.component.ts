@@ -1,7 +1,7 @@
-import { Component, output, signal } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { LibHrmTableComponent } from '../../libs/lib-hrm-table/lib-hrm-table.component';
 import { LibSkeletonComponent } from '../../libs/lib-skeleton/lib-skeleton.component';
-import { Candidate, hrmTableColumns, mockingCandidates } from './candidate-profile-table.model';
+import { Candidate, hrmTableColumns } from './candidate-profile-table.model';
 
 @Component({
   selector: 'app-candidate-profile-table',
@@ -10,22 +10,20 @@ import { Candidate, hrmTableColumns, mockingCandidates } from './candidate-profi
   templateUrl: './candidate-profile-table.component.html',
 })
 export class CandidateProfileTableComponent {
-  loading = signal(true);
+  readonly loading = input(false);
 
   readonly skeletonRows = Array.from({ length: 7 });
   readonly columns = hrmTableColumns;
-  readonly candidates = mockingCandidates;
+  readonly candidates = input<Candidate[]>([]);
 
   selectedCandidates: Candidate[] = [];
 
+  clearSelection(): void {
+    this.selectedCandidates = [];
+  }
+
   readonly selectionAction = output<Candidate[]>();
   readonly candidateClick = output<Candidate>();
-
-  constructor() {
-    setTimeout(() => {
-      this.loading.set(false);
-    }, 2000);
-  }
 
   onSelectionChange(selected: Candidate[]): void {
     this.selectedCandidates = selected;

@@ -1,7 +1,59 @@
-<div class="flex h-screen">
-  <lib-sidebar />
+<div class="flex h-dvh min-h-0 overflow-hidden">
+  <div
+    class="desktop-sidebar hidden shrink-0 overflow-hidden lg:block"
+    [class.desktop-sidebar--open]="desktopSidebarOpen()"
+    [attr.inert]="desktopSidebarOpen() ? null : ''"
+    [attr.aria-hidden]="!desktopSidebarOpen()"
+  >
+    <div class="desktop-sidebar__content"><lib-sidebar /></div>
+  </div>
 
-  <main class="flex-1 overflow-y-auto">
-    <router-outlet />
-  </main>
+  <button
+    type="button"
+    class="mobile-sidebar-backdrop fixed inset-0 z-40 bg-black/40 lg:hidden"
+    [class.mobile-sidebar-backdrop--open]="mobileSidebarOpen()"
+    [attr.tabindex]="mobileSidebarOpen() ? 0 : -1"
+    [attr.aria-hidden]="!mobileSidebarOpen()"
+    aria-label="Đóng menu điều hướng"
+    (click)="mobileSidebarOpen.set(false)"
+  ></button>
+  <div
+    id="mobile-navigation"
+    class="mobile-sidebar fixed inset-y-0 left-0 z-50 lg:hidden"
+    [class.mobile-sidebar--open]="mobileSidebarOpen()"
+    [attr.inert]="mobileSidebarOpen() ? null : ''"
+    [attr.aria-hidden]="!mobileSidebarOpen()"
+  >
+    <lib-sidebar [showClose]="true" (closeRequested)="mobileSidebarOpen.set(false)" />
+  </div>
+
+  <div class="flex min-w-0 flex-1 flex-col" [attr.inert]="mobileSidebarOpen() ? '' : null">
+    <header
+      class="flex h-14 shrink-0 items-center gap-3 border-b border-surface-200 bg-white px-3 sm:px-5"
+    >
+      <button
+        type="button"
+        class="inline-flex size-11 items-center justify-center rounded-lg text-surface-700 hover:bg-surface-100 focus-visible:outline-2 focus-visible:outline-blue-600 lg:hidden"
+        aria-label="Mở menu điều hướng"
+        [attr.aria-expanded]="mobileSidebarOpen()"
+        aria-controls="mobile-navigation"
+        (click)="mobileSidebarOpen.set(true)"
+      >
+        <i class="pi pi-bars" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="hidden size-11 items-center justify-center rounded-lg text-surface-700 hover:bg-surface-100 focus-visible:outline-2 focus-visible:outline-blue-600 lg:inline-flex"
+        [attr.aria-label]="desktopSidebarOpen() ? 'Thu gọn menu điều hướng' : 'Mở menu điều hướng'"
+        [attr.aria-expanded]="desktopSidebarOpen()"
+        (click)="desktopSidebarOpen.set(!desktopSidebarOpen())"
+      >
+        <i class="pi pi-bars" aria-hidden="true"></i>
+      </button>
+      <span class="text-sm font-semibold text-surface-700 lg:hidden">HRM · Quản lý nhân sự</span>
+    </header>
+    <main class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
+      <router-outlet />
+    </main>
+  </div>
 </div>

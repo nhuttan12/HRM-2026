@@ -1,8 +1,8 @@
 ﻿<aside
-  class="flex h-full min-h-0 w-[240px] min-w-0 shrink-0 flex-col overflow-y-auto border-r border-gray-200 bg-white"
+  class="flex w-full min-w-0 shrink-0 flex-col border-b border-gray-200 bg-white md:h-full md:min-h-0 md:w-[240px] md:overflow-y-auto md:border-b-0 md:border-r"
 >
   <!-- Header -->
-  <div class="flex min-h-[76px] items-center gap-3 border-b border-gray-200 p-3">
+  <div class="hidden min-h-[76px] items-center gap-3 border-b border-gray-200 p-3 md:flex">
     <div
       class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white"
     >
@@ -17,14 +17,14 @@
   </div>
 
   <!-- Menu -->
-  <nav class="flex-1 p-3">
+  <nav class="min-w-0 flex-1 overflow-x-auto p-2 md:overflow-visible md:p-3">
     <lib-text
       tag="p"
       text="THÔNG TIN HỒ SƠ"
-      className="mb-3 px-2 text-[10px] font-bold tracking-widest text-gray-500"
+      className="mb-3 hidden px-2 text-[10px] font-bold tracking-widest text-gray-500 md:block"
     />
 
-    <div class="flex flex-col gap-1">
+    <div class="flex w-max gap-1 md:w-full md:flex-col">
       @for (item of menuItems; track item.id) {
         <lib-sidebar-menu-item
           [label]="item.label"
@@ -37,7 +37,7 @@
   </nav>
 
   <!-- Footer -->
-  <div class="flex items-center gap-2 border-t border-gray-200 p-3 text-sm text-gray-500">
+  <div class="hidden items-center gap-2 border-t border-gray-200 p-3 text-sm text-gray-500 md:flex">
     <i class="pi pi-info-circle"></i>
 
     <lib-text tag="span" text="Thông tin nhân viên" />

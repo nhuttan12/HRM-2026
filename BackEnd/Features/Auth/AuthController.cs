@@ -8,6 +8,7 @@ namespace BackEnd.Features.Auth;
 
 [ApiController]
 [Route("api/auth")]
+[Produces("application/json")]
 // Translates authentication requests and service results into HTTP responses.
 public sealed class AuthController(
     LoginService loginService,
@@ -17,16 +18,18 @@ public sealed class AuthController(
 {
     [AllowAnonymous]
     [HttpGet("csrf")]
+    [ProducesResponseType(typeof(ApiResponse<CsrfTokenResponse>), StatusCodes.Status200OK)]
     public IActionResult Csrf()
     {
         // Issue a request token paired with an antiforgery cookie for subsequent POST requests.
         var tokens = antiforgery.GetAndStoreTokens(HttpContext);
-        return Ok(ApiResponse<object>.Ok(new { requestToken = tokens.RequestToken, headerName = tokens.HeaderName }));
+        return Ok(ApiResponse<CsrfTokenResponse>.Ok(new(tokens.RequestToken, tokens.HeaderName)));
     }
 
     [AllowAnonymous]
     [HttpPost("login")]
-    public async Task<IActionResult> Login(LoginRequest request, CancellationToken cancellationToken)
+    [Consumes("application/json")]
+    public async Task<IActionResult> Login(LoginRequest request, [FromHeader(Name = "X-CSRF-TOKEN")] string csrfToken, CancellationToken cancellationToken)
     {
         // The service validates credentials and returns a signed token only on success.
         var result = await loginService.LoginAsync(request, cancellationToken);
@@ -42,7 +45,8 @@ public sealed class AuthController(
 
     [AllowAnonymous]
     [HttpPost("register")]
-    public async Task<IActionResult> Register(RegisterRequest request, CancellationToken cancellationToken)
+    [Consumes("application/json")]
+    public async Task<IActionResult> Register(RegisterRequest request, [FromHeader(Name = "X-CSRF-TOKEN")] string csrfToken, CancellationToken cancellationToken)
     {
         // A new account is created without a role; authorization is assigned separately.
         var result = await registrationService.RegisterAsync(request, cancellationToken);
@@ -67,7 +71,7 @@ public sealed class AuthController(
 
     [Authorize]
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    public async Task<IActionResult> Logout([FromHeader(Name = "X-CSRF-TOKEN")] string csrfToken, CancellationToken cancellationToken)
     {
         // Revoke the session in the database before removing the client-side cookie.
         if (long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) &&

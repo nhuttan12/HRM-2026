@@ -101,6 +101,7 @@ public static class AuthServiceCollectionExtensions
             options.AddPolicy("Candidates.Read", p => p.RequireRole("Admin", "HR", "HiringManager"));
             options.AddPolicy("Candidates.Write", p => p.RequireRole("Admin", "HR"));
             options.AddPolicy("Users.Manage", p => p.RequireRole("Admin"));
+            options.AddPolicy("RecruitmentBatches.Create", p => p.RequireRole("Admin", "HR"));
         });
 
         return services;

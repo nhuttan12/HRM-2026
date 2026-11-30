@@ -12,6 +12,7 @@ public static class ApplicationPipelineExtensions
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();
+            app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "HRM API v1"));
         }
 
         // Keep authentication before authorization and CSRF validation in the request pipeline.

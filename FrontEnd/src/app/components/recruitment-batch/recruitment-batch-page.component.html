@@ -1,4 +1,4 @@
-﻿<div class="flex w-full flex-col gap-6 p-6">
+﻿<div class="flex min-w-0 w-full flex-col gap-4 p-3 sm:gap-6 sm:p-6">
   <lib-recruitment-batch-header
     [activeTab]="activeTab()"
     (addDirect)="onAddDirect()"
@@ -6,7 +6,7 @@
     (addProposal)="onAddProposal()"
   />
 
-  <div class="flex gap-4 border-b border-surface-200 pb-2">
+  <div class="flex flex-wrap gap-2 border-b border-surface-200 pb-2 sm:gap-4">
     <lib-tab-button
       label="Đề xuất tuyển dụng"
       [active]="activeTab() === batchTabs.proposal"

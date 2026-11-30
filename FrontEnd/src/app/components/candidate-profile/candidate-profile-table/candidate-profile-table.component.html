@@ -28,7 +28,7 @@
     </div>
   } @else {
     <lib-hrm-table
-      [data]="candidates"
+      [data]="candidates()"
       [columns]="columns"
       [selectable]="true"
       [(selectedData)]="selectedCandidates"

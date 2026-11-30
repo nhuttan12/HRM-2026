@@ -1,10 +1,147 @@
-<div class="flex min-h-full w-full flex-col gap-6 p-6">
+<div class="flex min-h-full min-w-0 w-full flex-col gap-4 p-3 sm:gap-6 sm:p-6">
   <!-- Header -->
-  <app-candidate-profile-header (searchAction)="onSearch($event)" (addAction)="onAdd()" />
+  <app-candidate-profile-header
+    (searchAction)="onSearch($event)"
+    (addAction)="onAdd()"
+    (removeAction)="removeCandidate()"
+  />
+
+  @if (message()) {
+    <p role="status" class="rounded-lg bg-slate-100 p-3 text-sm text-slate-800">{{ message() }}</p>
+  }
+  @if (loginRequired()) {
+    <form
+      class="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 p-4"
+      (ngSubmit)="login()"
+    >
+      <label
+        >Tên đăng nhập
+        <input class="block rounded border p-2" name="userName" [(ngModel)]="userName" required
+      /></label>
+      <label
+        >Mật khẩu
+        <input
+          class="block rounded border p-2"
+          name="password"
+          type="password"
+          [(ngModel)]="password"
+          required
+      /></label>
+      <button class="rounded bg-blue-600 px-4 py-2 text-white" type="submit" [disabled]="busy()">
+        Đăng nhập
+      </button>
+    </form>
+  }
 
   <!-- Table -->
-  <app-candidate-profile-table (candidateClick)="onCandidateClick($event)" />
+  <app-candidate-profile-table
+    [candidates]="candidates()"
+    [loading]="loading()"
+    (selectionAction)="selectedCandidates = $event"
+    (candidateClick)="onCandidateClick($event)"
+  />
+  <div class="flex items-center gap-3">
+    <button
+      class="rounded border px-3 py-1 disabled:opacity-40"
+      [disabled]="loading() || currentPage() <= 1"
+      (click)="loadCandidates(currentPage() - 1)"
+    >
+      Trang trước
+    </button>
+    <span>Trang {{ currentPage() }} / {{ totalPages() || 1 }}</span>
+    <button
+      class="rounded border px-3 py-1 disabled:opacity-40"
+      [disabled]="loading() || currentPage() >= totalPages()"
+      (click)="loadCandidates(currentPage() + 1)"
+    >
+      Trang sau
+    </button>
+  </div>
 </div>
+
+<lib-canvas
+  title="Thêm ứng viên"
+  width="min(720px, 100vw)"
+  [opened]="addOpened()"
+  (closed)="addOpened.set(false)"
+>
+  <form
+    class="grid gap-4 overflow-y-auto p-6 md:grid-cols-2"
+    (ngSubmit)="createCandidate()"
+    #createForm="ngForm"
+  >
+    <label
+      >Mã ứng viên *<input
+        class="block w-full rounded border p-2"
+        name="candidateCode"
+        [(ngModel)]="form.candidateCode"
+        maxlength="255"
+        required
+    /></label>
+    <label
+      >Họ và tên *<input
+        class="block w-full rounded border p-2"
+        name="fullName"
+        [(ngModel)]="form.fullName"
+        maxlength="255"
+        required
+    /></label>
+    <label
+      >Email *<input
+        class="block w-full rounded border p-2"
+        name="email"
+        type="email"
+        [(ngModel)]="form.email"
+        maxlength="255"
+        email
+        required
+    /></label>
+    <label
+      >Số điện thoại *<input
+        class="block w-full rounded border p-2"
+        name="phone"
+        [(ngModel)]="form.phone"
+        maxlength="255"
+        required
+    /></label>
+    <label
+      >Vị trí ứng tuyển *<input
+        class="block w-full rounded border p-2"
+        name="position"
+        [(ngModel)]="form.position"
+        maxlength="255"
+        required
+    /></label>
+    <label
+      >Ngày ứng tuyển *<input
+        class="block w-full rounded border p-2"
+        name="applicationDate"
+        type="date"
+        [(ngModel)]="form.applicationDate"
+        required
+    /></label>
+    <label
+      >Trình độ học vấn *<input
+        class="block w-full rounded border p-2"
+        name="educationLevel"
+        [(ngModel)]="form.educationLevel"
+        maxlength="255"
+        required
+    /></label>
+    @if (message()) {
+      <p role="alert" class="text-red-600 md:col-span-2">{{ message() }}</p>
+    }
+    <div class="md:col-span-2">
+      <button
+        type="submit"
+        class="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-40"
+        [disabled]="busy() || createForm.invalid"
+      >
+        Lưu ứng viên
+      </button>
+    </div>
+  </form>
+</lib-canvas>
 
 <lib-canvas
   #candidateCanvas

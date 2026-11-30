@@ -12,6 +12,30 @@ ng serve
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
+Use `npm start` on Windows to run the development server with the `/api` proxy.
+The script exports the public .NET development certificate into the ignored
+`.angular` directory so Node can verify the local backend's HTTPS certificate.
+The backend must be running at `https://localhost:7206`; browser requests use
+the frontend origin so Secure, SameSite cookies and CSRF work locally. Ensure
+the .NET HTTPS development certificate exists and is trusted on your machine.
+
+## Generate the backend API client
+
+Start the backend in Development mode with HTTPS, then run `npm run api:generate`.
+The generator reads `https://localhost:7206/openapi/v1.json` and writes generated
+models and services to `src/app/apis/`; do not edit generated files directly.
+For a different listening address, run for example:
+
+```powershell
+npm run api:generate -- -OpenApiUrl https://localhost:7206/openapi/v1.json
+```
+
+The HTTPS development certificate must be trusted. Generated requests use the
+server URL from the OpenAPI document. The frontend sends cookies to that API;
+for state-changing calls, fetch a CSRF token before login, then fetch a new token
+after login and pass it as `X-CSRF-TOKEN`. Regenerate the client when the backend
+contract changes. Generation replaces stale files inside `src/app/apis/`.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

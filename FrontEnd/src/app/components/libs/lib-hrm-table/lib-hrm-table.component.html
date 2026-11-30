@@ -38,7 +38,7 @@
       <tbody>
         @for (row of data(); track trackByRow($index, row)) {
           <tr
-            class="transition-colors hover:bg-gray-50"
+            class="touch-manipulation transition-colors hover:bg-gray-50"
             [class.cursor-pointer]="true"
             (click)="onRowClick(row)"
             (dblclick)="onRowDoubleClick(row)"
@@ -86,10 +86,12 @@
         @if (data().length === 0) {
           <tr>
             <td
-              [attr.colspan]="columns().length + (selectable() ? 1 : 0)"
+              [attr.colspan]="
+                columns().length + (selectable() ? 1 : 0) + (showEditAction() ? 1 : 0)
+              "
               class="px-4 py-12 text-center text-gray-500"
             >
-              Không có dữ liệu.
+              <div class="sticky left-0 w-[min(100%,24rem)] text-center">Không có dữ liệu.</div>
             </td>
           </tr>
         }

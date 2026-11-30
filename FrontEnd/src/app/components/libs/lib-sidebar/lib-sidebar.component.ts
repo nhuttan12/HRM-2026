@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { PanelMenuModule } from 'primeng/panelmenu';
 import { MenuItem } from 'primeng/api';
@@ -11,6 +11,8 @@ import { LibTextComponent } from '../lib-text/lib-text.component';
   templateUrl: './lib-sidebar.component.html',
 })
 export class LibSidebarComponent {
+  readonly showClose = input(false);
+  readonly closeRequested = output<void>();
   readonly menuItems: MenuItem[] = [
     {
       label: 'Ứng viên',

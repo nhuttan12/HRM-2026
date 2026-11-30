@@ -30,7 +30,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\scaffold.ps1
 
 The script reads `.env` for scaffolding; the running API still reads its connection string from .NET configuration (such as User Secrets), configured in step 3. Scaffold only after applying the schema scripts. Generated files may be overwritten on regeneration; do not edit them directly. Review the diff before using `--force`. The generated context is not yet registered or used by application features.
 
-5. Run `../Script/script.sql` against the `HRM_2026` database to install the authentication stored procedures. After that, the API calls these procedures through the injected stored procedure executor.
+5. Run `../Script/script.sql` against the `HRM_2026` database to install the application stored procedures. After that, the API calls these procedures through the injected stored procedure executor.
 
 6. For local development only, run `../Script/init-user.sql` to add the sample accounts `admin`, `hr01`, `hr02`, `hrlead`, and `manager01`. Their initial password is `HrmDev@2026!`. Each password is stored as an independently salted ASP.NET Core Identity hash. The script only creates missing accounts; it does not reset existing passwords or role assignments. Do not run this sample seed in production.
 
@@ -43,6 +43,22 @@ The script reads `.env` for scaffolding; the running API still reads its connect
 - JWT expires after 30 minutes; there is no refresh-token flow. The database session and current roles are checked on every authenticated request.
 
 Use `IStoredProcedureExecutor` through dependency injection for parameterized stored procedures. Its query method maps the first result set and exposes output parameter values after the reader closes. It does not currently support shared transactions or multiple result sets. Authentication dependencies are registered by `AddAuthFeature()`.
+
+## Direct recruitment batch creation
+
+`POST /api/recruitment-batches` requires an authenticated Admin or HR user and a current CSRF token. Supply `code`, `name`, `position`, a positive `quantity`, `startDate`, `endDate` and optional `experienceYears` (nonnegative, up to two decimal places). The end date cannot precede the start date. A successful call returns HTTP 201 and the created batch in the response envelope; an existing code returns 409. The procedure creates a direct batch with status `Đang mở` and records the signed-in user as its creator and opener. Requirements for skills, degrees and certificates and creation from a proposal are not included.
+
+In Development, Swagger UI is available at `https://localhost:7206/swagger` with the HTTPS launch profile. Get a CSRF token, log in, get a fresh token and pass it in `X-CSRF-TOKEN` to try the creation endpoint. To run the local integration check with an existing development account, use PowerShell 7:
+
+```powershell
+pwsh -File scripts/verify-recruitment-api.ps1 -Password '<development password>'
+```
+
+The check creates a uniquely named test batch and deletes that batch afterward.
+
+## Candidate APIs
+
+Swagger lists the candidate endpoints under **Candidates**. `GET /api/candidates` searches name, code or email and returns one-based pages; `GET /api/candidates/{code}` loads the profile and its related sections. `POST /api/candidates` creates its basic fields, and `DELETE /api/candidates/{id}` deletes the profile and its sections; deletion returns 409 if recruitment history refers to that candidate. Reads require the `Candidates.Read` role policy; writes require `Candidates.Write` and a CSRF token. Examples and descriptions are shown in Swagger. To verify against the local database, run `pwsh -File scripts/verify-candidate-api.ps1 -Password '<development password>'`. The script creates and deletes only its own uniquely named test profile.
 
 ## Adding an API
 

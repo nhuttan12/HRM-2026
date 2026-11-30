@@ -1,8 +1,8 @@
 <aside
-  class="relative z-20 flex h-screen w-[260px] shrink-0 flex-col overflow-hidden border-r border-surface-200 bg-surface-0 shadow-lg"
+  class="relative z-20 flex h-dvh w-[min(280px,85vw)] shrink-0 flex-col overflow-hidden border-r border-surface-200 bg-white shadow-lg lg:w-[260px]"
 >
   <!-- Logo -->
-  <div class="flex h-16 shrink-0 items-center border-b border-surface-200 px-5">
+  <div class="flex h-16 shrink-0 items-center justify-between border-b border-surface-200 px-5">
     <div class="flex items-center gap-3">
       <div
         class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-surface-900 shadow-md transition-all duration-200 hover:scale-105 hover:shadow-lg"
@@ -21,6 +21,17 @@
       </div>
     </div>
   </div>
+
+  @if (showClose()) {
+    <button
+      type="button"
+      class="absolute right-3 top-2.5 inline-flex size-11 items-center justify-center rounded-lg text-surface-700 hover:bg-surface-100 focus-visible:outline-2 focus-visible:outline-blue-600"
+      aria-label="Đóng menu điều hướng"
+      (click)="closeRequested.emit()"
+    >
+      <i class="pi pi-times" aria-hidden="true"></i>
+    </button>
+  }
 
   <!-- Menu -->
   <nav class="min-h-0 flex-1 overflow-y-auto px-3 py-5">

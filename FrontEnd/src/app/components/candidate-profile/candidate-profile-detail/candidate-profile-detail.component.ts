@@ -1,8 +1,4 @@
 import { Component, computed, effect, inject, input, signal, viewChild } from '@angular/core';
-import { LibAddButtonComponent } from '../../libs/lib-command-button/lib-add-button/lib-add-button.component';
-import { LibEditButtonComponent } from '../../libs/lib-command-button/lib-edit-button/lib-edit-button.component';
-import { LibRemoveButtonComponent } from '../../libs/lib-command-button/lib-remove-button/lib-remove-button.component';
-import { LibSaveButtonComponent } from '../../libs/lib-command-button/lib-save-button/lib-save-button.component';
 import { LibHrmTableComponent } from '../../libs/lib-hrm-table/lib-hrm-table.component';
 import { LibInputComponent } from '../../libs/lib-input/lib-input.component';
 import { LibSkeletonComponent } from '../../libs/lib-skeleton/lib-skeleton.component';
@@ -39,13 +35,7 @@ import { CandidateListRowAddEvent } from './candidate-profile-add-canvas/candida
     CandidateProfileDetailSidebarComponent,
     LibInputComponent,
     LibHrmTableComponent,
-    LibEditButtonComponent,
-    LibAddButtonComponent,
-    LibRemoveButtonComponent,
     LibTextComponent,
-    LibSaveButtonComponent,
-    CandidateProfileEditCanvasComponent,
-    CandidateProfileAddCanvasComponent,
   ],
 })
 export class CandidateProfileDetailComponent {

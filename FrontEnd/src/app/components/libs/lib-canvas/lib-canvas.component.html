@@ -7,7 +7,7 @@
   [class.opacity-100]="isOpen()"
   [class.visible]="isOpen()"
   [class.pointer-events-auto]="isOpen()"
-  [attr.aria-label]="isOpen() ? 'ÄÃ³ng cá»­a sá»•' : null"
+  [attr.aria-label]="isOpen() ? 'Đóng cửa sổ' : null"
   [attr.aria-hidden]="!isOpen()"
   [attr.tabindex]="isOpen() ? 0 : -1"
   (click)="onClose()"
@@ -23,14 +23,16 @@
   [style.transitionTimingFunction]="transitionEnabled() ? 'cubic-bezier(0.22,1,0.36,1)' : ''"
 >
   <!-- Header -->
-  <header class="flex min-h-16 shrink-0 items-center justify-between border-b border-gray-200 px-6">
+  <header
+    class="flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-gray-200 px-4 sm:px-6"
+  >
     <lib-text tag="h2" [text]="title()" className="m-0 text-lg font-semibold" />
 
     <lib-close-button size="large" (closed)="onClose()" />
   </header>
 
   <!-- Body -->
-  <section class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
+  <section class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6">
     <ng-content />
   </section>
 </aside>

@@ -3,6 +3,37 @@
 USE [HRM_2026];
 GO
 
+-- Open a direct recruitment batch. The unique code check is protected against concurrent requests.
+CREATE OR ALTER PROCEDURE dbo.RecruitmentBatch_CreateDirect
+    @Code NVARCHAR(255), @Name NVARCHAR(255), @Position NVARCHAR(255),
+    @Quantity INT, @StartDate DATE, @EndDate DATE, @ExperienceYears DECIMAL(9,2),
+    @CreatedBy NVARCHAR(255)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @Id BIGINT;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.RecruitmentBatch WITH (UPDLOCK, HOLDLOCK) WHERE Code = @Code)
+        BEGIN
+            INSERT dbo.RecruitmentBatch (Code, Name, Position, Quantity, StartDate, EndDate, Status,
+                ExperienceYears, OpenedBy, OpenedDate, CreatedBy)
+            VALUES (@Code, @Name, @Position, @Quantity, @StartDate, @EndDate, N'Đang mở',
+                @ExperienceYears, @CreatedBy, CONVERT(DATE, GETDATE()), @CreatedBy);
+            SET @Id = SCOPE_IDENTITY();
+        END;
+        COMMIT TRANSACTION;
+        SELECT Id, Code, Name, Position, Quantity, StartDate, EndDate, Status, ExperienceYears
+        FROM dbo.RecruitmentBatch WHERE Id = @Id;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
 -- Look up account credentials and lockout state by normalized login name.
 CREATE OR ALTER PROCEDURE dbo.Auth_FindUserByNormalizedName
     @NormalizedUserName NVARCHAR(MAX)
@@ -111,6 +142,103 @@ BEGIN
             INSERT dbo.AppUser (UserName, NormalizedUserName, PasswordHash)
             VALUES (@UserName, @NormalizedUserName, @PasswordHash);
             SET @Created = 1;
+        END;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Candidate endpoints: one procedure per operation. Search treats the keyword as literal text.
+CREATE OR ALTER PROCEDURE dbo.Candidate_Search
+    @Keyword NVARCHAR(255), @Page INT, @PageSize INT, @Total BIGINT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Pattern NVARCHAR(520) = N'%' + REPLACE(REPLACE(REPLACE(REPLACE(@Keyword, N'~', N'~~'), N'%', N'~%'), N'_', N'~_'), N'[', N'~[') + N'%';
+    SELECT @Total = COUNT_BIG(*) FROM dbo.Candidate
+    WHERE CandidateCode LIKE @Pattern ESCAPE N'~' OR FullName LIKE @Pattern ESCAPE N'~' OR Email LIKE @Pattern ESCAPE N'~';
+    SELECT Id, CandidateCode, FullName, Email, Phone, Position FROM dbo.Candidate
+    WHERE CandidateCode LIKE @Pattern ESCAPE N'~' OR FullName LIKE @Pattern ESCAPE N'~' OR Email LIKE @Pattern ESCAPE N'~'
+    ORDER BY Id DESC OFFSET (@Page - 1) * @PageSize ROWS FETCH NEXT @PageSize ROWS ONLY;
+END;
+GO
+
+-- A single JSON document keeps related profile sections in one result set.
+CREATE OR ALTER PROCEDURE dbo.Candidate_GetByCode @Code NVARCHAR(255)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT (SELECT c.CandidateCode AS candidateCode, c.FullName AS fullName, c.Email AS email,
+        c.Phone AS phone, c.Position AS position, c.ApplicationDate AS applicationDate,
+        c.DateOfBirth AS dateOfBirth, c.Gender AS gender, c.Address AS address,
+        c.EducationLevel AS educationLevel, c.ExperienceYears AS experienceYears,
+        c.CurrentCompany AS currentCompany, c.ExpectedSalary AS expectedSalary,
+        c.NoticePeriod AS noticePeriod, c.CvUrl AS cvUrl, c.Note AS note,
+        JSON_QUERY(COALESCE((SELECT Skill AS skill, YearsOfExperience AS yearsOfExperience, CompanyName AS companyName FROM dbo.CandidateSkill WHERE CandidateId = c.Id FOR JSON PATH, INCLUDE_NULL_VALUES), N'[]')) AS skills,
+        JSON_QUERY(COALESCE((SELECT JobTitle AS jobTitle, CompanyName AS companyName, StartDate AS startDate, EndDate AS endDate, Description AS description FROM dbo.CandidateWorkHistory WHERE CandidateId = c.Id FOR JSON PATH, INCLUDE_NULL_VALUES), N'[]')) AS workHistories,
+        JSON_QUERY(COALESCE((SELECT SchoolName AS schoolName, GraduationType AS graduationType, StudyYear AS studyYear, GraduationYear AS graduationYear, Major AS major FROM dbo.CandidateDegree WHERE CandidateId = c.Id FOR JSON PATH, INCLUDE_NULL_VALUES), N'[]')) AS degrees,
+        JSON_QUERY(COALESCE((SELECT CertificateName AS certificateName, CertificateType AS certificateType, IssueDate AS issueDate, ExpiryDate AS expiryDate, IssuingOrganization AS issuingOrganization FROM dbo.CandidateCertificate WHERE CandidateId = c.Id FOR JSON PATH, INCLUDE_NULL_VALUES), N'[]')) AS certificates,
+        JSON_QUERY(COALESCE((SELECT FullName AS fullName, Relationship AS relationship, BirthYear AS birthYear, CurrentOccupation AS currentOccupation FROM dbo.CandidateRelative WHERE CandidateId = c.Id FOR JSON PATH, INCLUDE_NULL_VALUES), N'[]')) AS relatives,
+        JSON_QUERY((SELECT Facebook AS facebook, Linkedin AS linkedin, Github AS github, Portfolio AS portfolio FROM dbo.CandidateSocialLink WHERE CandidateId = c.Id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES)) AS socialLinks
+        FROM dbo.Candidate c WHERE c.CandidateCode = @Code FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES) AS ProfileJson;
+END;
+GO
+
+-- Direct creation stores the basic profile; additional sections are maintained separately.
+CREATE OR ALTER PROCEDURE dbo.Candidate_Create
+    @CandidateCode NVARCHAR(255), @FullName NVARCHAR(255), @Email NVARCHAR(255),
+    @Phone NVARCHAR(255), @Position NVARCHAR(255), @ApplicationDate DATE, @EducationLevel NVARCHAR(255), @Id BIGINT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @Id = NULL;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.Candidate WITH (UPDLOCK, HOLDLOCK) WHERE CandidateCode = @CandidateCode)
+        BEGIN
+            INSERT dbo.Candidate (CandidateCode, FullName, Email, Phone, Position, ApplicationDate, EducationLevel)
+            VALUES (@CandidateCode, @FullName, @Email, @Phone, @Position, @ApplicationDate, @EducationLevel);
+            SET @Id = SCOPE_IDENTITY();
+        END;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Preserve recruitment history: candidates linked to a batch cannot be deleted.
+CREATE OR ALTER PROCEDURE dbo.Candidate_Delete @Id BIGINT, @Result INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @Result = 0; -- 0 not found, 1 deleted, 2 linked to recruitment.
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF EXISTS (SELECT 1 FROM dbo.Candidate WITH (UPDLOCK, HOLDLOCK) WHERE Id = @Id)
+        BEGIN
+            IF EXISTS (SELECT 1 FROM dbo.BatchCandidate WITH (UPDLOCK, HOLDLOCK) WHERE CandidateId = @Id)
+                SET @Result = 2;
+            ELSE
+            BEGIN
+                DELETE dbo.CandidateSkill WHERE CandidateId = @Id;
+                DELETE dbo.CandidateWorkHistory WHERE CandidateId = @Id;
+                DELETE dbo.CandidateDegree WHERE CandidateId = @Id;
+                DELETE dbo.CandidateCertificate WHERE CandidateId = @Id;
+                DELETE dbo.CandidateRelative WHERE CandidateId = @Id;
+                DELETE dbo.CandidateSocialLink WHERE CandidateId = @Id;
+                DELETE dbo.CandidateAssignment WHERE CandidateId = @Id;
+                DELETE dbo.Candidate WHERE Id = @Id;
+                SET @Result = 1;
+            END;
         END;
         COMMIT TRANSACTION;
     END TRY
