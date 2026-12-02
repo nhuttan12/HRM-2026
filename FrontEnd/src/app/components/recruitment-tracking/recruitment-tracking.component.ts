@@ -1,9 +1,9 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import {
-  Candidate,
-  mockingCandidates,
-} from '../candidate-profile/candidate-profile-table/candidate-profile-table.model';
-import { recruitmentBatchesData } from '../recruitment-batch/recruitment-batch.data';
+import { Component, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Candidate } from '../candidate-profile/candidate-profile-table/candidate-profile-table.model';
+import { RecruitmentBatchService } from '../recruitment-batch/recruitment-batch.service';
+import { LibToastService } from '../libs/lib-toast/lib-toast.service';
+import { RecruitmentTrackingService } from './recruitment-tracking.service';
 import { BatchStatuses, RecruitmentBatch } from '../recruitment-batch/recruitment-batch.model';
 import { batchStatusVariant } from '../recruitment-batch/recruitment-batch-status.config';
 import { LibLabelComponent } from '../libs/lib-label/lib-label.component';
@@ -14,10 +14,8 @@ import { LibSkeletonComponent } from '../libs/lib-skeleton/lib-skeleton.componen
 
 import {
   InterviewRound,
-  RecruitmentStatuses,
   TrackingCandidate,
   TrackingStage,
-  TrackingStageCodes,
   trackingStageDefinitions,
 } from './recruitment-tracking.model';
 import { LibCanvasComponent } from '../libs/lib-canvas/lib-canvas.component';
@@ -41,33 +39,47 @@ import { RecruitmentTrackingKanbanComponent } from './recruitment-tracking-kanba
   templateUrl: './recruitment-tracking.component.html',
 })
 export class RecruitmentTrackingComponent {
+  private readonly api = inject(RecruitmentTrackingService);
+  private readonly batchApi = inject(RecruitmentBatchService);
+  private readonly toast = inject(LibToastService);
   readonly statusVariant = batchStatusVariant;
   readonly columns = columnsConfig;
   readonly listLoading = signal(true);
   readonly kanbanLoading = signal(false);
-  private listTimer: ReturnType<typeof setTimeout> | undefined;
-  private kanbanTimer: ReturnType<typeof setTimeout> | undefined;
-
+  readonly busy = signal(false);
+  readonly batches = signal<RecruitmentBatch[]>([]);
   constructor() {
-    this.listTimer = setTimeout(() => this.listLoading.set(false), 800);
-    inject(DestroyRef).onDestroy(() => {
-      clearTimeout(this.listTimer);
-      clearTimeout(this.kanbanTimer);
-    });
+    void this.loadBatches();
   }
-  readonly batches = recruitmentBatchesData.filter(
-    (batch) => batch.status === BatchStatuses.recruiting || batch.status === BatchStatuses.open,
-  );
+  private async loadBatches(): Promise<void> {
+    try {
+      this.batches.set(
+        (await this.batchApi.list(false)).filter(
+          (batch) =>
+            batch.status === BatchStatuses.recruiting || batch.status === BatchStatuses.open,
+        ),
+      );
+    } catch (error) {
+      this.showError(error);
+    } finally {
+      this.listLoading.set(false);
+    }
+  }
+  private showError(error: unknown): void {
+    if (error instanceof HttpErrorResponse && error.status === 401) return;
+    this.toast.error(
+      error instanceof HttpErrorResponse && error.status === 403
+        ? 'Bạn không có quyền thực hiện thao tác theo dõi tuyển dụng.'
+        : error instanceof HttpErrorResponse && error.status === 409
+          ? 'Dữ liệu đã thay đổi, ứng viên đã có trong đợt hoặc đợt đã đóng. Vui lòng kiểm tra lại.'
+          : 'Không thể tải hoặc lưu dữ liệu tuyển dụng. Vui lòng thử lại.',
+    );
+  }
   readonly selectedBatch = signal<RecruitmentBatch | null>(null);
   readonly addCandidateOpened = signal(false);
   readonly detailOpened = signal(false);
   readonly detailCandidate = signal<TrackingCandidate | null>(null);
-  private readonly interviewRounds = signal<Record<string, InterviewRound[]>>({});
-  readonly selectedRounds = computed(() => {
-    const batch = this.selectedBatch();
-    const candidate = this.detailCandidate();
-    return batch && candidate ? (this.interviewRounds()[`${batch.id}:${candidate.id}`] ?? []) : [];
-  });
+  readonly selectedRounds = signal<InterviewRound[]>([]);
   private readonly boards = signal<Record<number, TrackingStage[]>>({});
   readonly stages = computed(() => {
     const batch = this.selectedBatch();
@@ -78,92 +90,138 @@ export class RecruitmentTrackingComponent {
     this.stages().flatMap((stage) => stage.candidates.map((candidate) => candidate.id)),
   );
 
-  addCandidates(candidates: Candidate[]): void {
-    const existing = new Set(this.assignedCandidateIds());
-    const additions = candidates
-      .filter((candidate) => !existing.has(candidate.id))
-      .map((candidate) => ({
-        ...candidate,
-        recruitmentStatus: RecruitmentStatuses.pending,
-      }));
-    if (additions.length) {
-      this.updateBoard(
-        this.stages().map((stage, index) =>
-          index === 0 ? { ...stage, candidates: [...stage.candidates, ...additions] } : stage,
-        ),
-      );
-    }
-    this.addCandidateOpened.set(false);
+  private async loadBoard(batch: RecruitmentBatch): Promise<void> {
+    const candidates = await this.api.board(batch.id);
+    if (this.selectedBatch()?.id !== batch.id) return;
+    this.boards.update((boards) => ({
+      ...boards,
+      [batch.id]: trackingStageDefinitions.map((stage) => ({
+        ...stage,
+        candidates: candidates.filter((candidate) => candidate.stageCode === stage.code),
+      })),
+    }));
   }
 
-  openCandidateDetail(candidate: TrackingCandidate): void {
+  async addCandidates(candidates: Candidate[]): Promise<void> {
     const batch = this.selectedBatch();
-    if (!batch) return;
-    const key = `${batch.id}:${candidate.id}`;
-    if (!this.interviewRounds()[key]) {
-      this.interviewRounds.update((all) => ({
-        ...all,
-        [key]: [
-          {
-            id: 'screening',
-            name: 'Sàng lọc',
-            interviewer: 'Chưa cập nhật',
-            interviewDate: 'Chưa cập nhật',
-            status: RecruitmentStatuses.pending,
-          },
-          {
-            id: 'interview',
-            name: 'Phỏng vấn',
-            interviewer: 'Chưa cập nhật',
-            interviewDate: 'Chưa cập nhật',
-            status: RecruitmentStatuses.pending,
-          },
-        ],
-      }));
+    if (!batch || this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.api.add(
+        batch.id,
+        candidates.map((candidate) => candidate.id),
+      );
+      this.addCandidateOpened.set(false);
+      await this.loadBoard(batch);
+      this.toast.success('Đã thêm ứng viên vào đợt.');
+    } catch (error) {
+      this.showError(error);
+      try {
+        await this.loadBoard(batch);
+      } catch {
+        /* retain board */
+      }
+    } finally {
+      this.busy.set(false);
     }
-    this.detailCandidate.set(candidate);
-    this.detailOpened.set(true);
   }
 
-  updateRounds(rounds: InterviewRound[]): void {
+  async openCandidateDetail(candidate: TrackingCandidate): Promise<void> {
+    const batch = this.selectedBatch();
+    if (!batch || this.busy()) return;
+    this.busy.set(true);
+    try {
+      const rounds = await this.api.rounds(batch.id, candidate.id);
+      if (this.selectedBatch()?.id === batch.id) {
+        this.selectedRounds.set(rounds);
+        this.detailCandidate.set(candidate);
+        this.detailOpened.set(true);
+      }
+    } catch (error) {
+      this.showError(error);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async updateRounds(rounds: InterviewRound[]): Promise<void> {
     const batch = this.selectedBatch();
     const candidate = this.detailCandidate();
-    if (batch && candidate)
-      this.interviewRounds.update((all) => ({ ...all, [`${batch.id}:${candidate.id}`]: rounds }));
+    if (!batch || !candidate || this.busy()) return;
+    const previous = this.selectedRounds();
+    const changed = rounds.find((round) =>
+      previous.some((item) => item.id === round.id && (item.status !== round.status || item.interviewer !== round.interviewer || item.interviewDate !== round.interviewDate)),
+    );
+    const old = previous.find((item) => item.id === changed?.id);
+    if (!old || !changed) return;
+    this.busy.set(true);
+    try {
+      await this.api.updateRound(batch.id, candidate.id, changed.id, old.status, changed.status, changed.interviewer, changed.interviewDate);
+      this.selectedRounds.set(rounds);
+      await this.loadBoard(batch);
+      this.toast.success('Đã cập nhật vòng phỏng vấn.');
+    } catch (error) {
+      this.showError(error);
+      try {
+        this.selectedRounds.set(await this.api.rounds(batch.id, candidate.id));
+      } catch {
+        /* retain data */
+      }
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   closeBatch(): void {
-    clearTimeout(this.kanbanTimer);
-    this.kanbanLoading.set(false);
-    this.selectedBatch.set(null);
-  }
-
-  openBatch(batch: RecruitmentBatch): void {
-    clearTimeout(this.kanbanTimer);
-    this.kanbanLoading.set(true);
-    if (!this.boards()[batch.id]) {
-      this.boards.update((boards) => ({
-        ...boards,
-        [batch.id]: trackingStageDefinitions.map((stage) => ({
-          ...stage,
-          candidates:
-            stage.code === TrackingStageCodes.new
-              ? mockingCandidates
-                  .filter((candidate) => candidate.position === batch.position)
-                  .map((candidate) => ({
-                    ...candidate,
-                    recruitmentStatus: RecruitmentStatuses.pending,
-                  }))
-              : [],
-        })),
-      }));
+    if (!this.busy()) {
+      this.selectedBatch.set(null);
+      this.detailOpened.set(false);
     }
-    this.selectedBatch.set(batch);
-    this.kanbanTimer = setTimeout(() => this.kanbanLoading.set(false), 600);
   }
 
-  updateBoard(stages: TrackingStage[]): void {
+  async openBatch(batch: RecruitmentBatch): Promise<void> {
+    this.selectedBatch.set(batch);
+    this.kanbanLoading.set(true);
+    try {
+      await this.loadBoard(batch);
+    } catch (error) {
+      this.showError(error);
+      this.selectedBatch.set(null);
+    } finally {
+      this.kanbanLoading.set(false);
+    }
+  }
+
+  async updateBoard(next: TrackingStage[]): Promise<void> {
     const batch = this.selectedBatch();
-    if (batch) this.boards.update((boards) => ({ ...boards, [batch.id]: stages }));
+    if (!batch || this.busy()) return;
+    const old = this.stages();
+    const moved = next
+      .flatMap((stage) => stage.candidates.map((candidate) => ({ stage: stage.code, candidate })))
+      .find(({ stage, candidate }) =>
+        old.some(
+          (previous) =>
+            previous.code !== stage && previous.candidates.some((item) => item.id === candidate.id),
+        ),
+      );
+    if (!moved) return;
+    const previous = old.find((stage) =>
+      stage.candidates.some((candidate) => candidate.id === moved.candidate.id),
+    );
+    if (!previous) return;
+    this.busy.set(true);
+    this.boards.update((boards) => ({ ...boards, [batch.id]: next }));
+    try {
+      await this.api.move(batch.id, moved.candidate.id, previous.code, moved.stage);
+    } catch (error) {
+      this.showError(error);
+      try {
+        await this.loadBoard(batch);
+      } catch {
+        this.boards.update((boards) => ({ ...boards, [batch.id]: old }));
+      }
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

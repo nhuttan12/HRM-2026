@@ -7,6 +7,7 @@ import {
 import { LibSaveButtonComponent } from '../../../libs/lib-command-button/lib-save-button/lib-save-button.component';
 import { LibTextComponent } from '../../../libs/lib-text/lib-text.component';
 import { LibLabelComponent } from '../../../libs/lib-label/lib-label.component';
+import { NegotiationComponent } from '../negotiation/negotiation.component';
 import { recruitmentStatusVariant } from '../../recruitment-tracking-status.config';
 import { RecruitmentBatch } from '../../../recruitment-batch/recruitment-batch.model';
 import {
@@ -30,6 +31,7 @@ import {
     LibSaveButtonComponent,
     LibTextComponent,
     LibLabelComponent,
+    NegotiationComponent,
   ],
   templateUrl: './recruitment-tracking-candidate-detail-content.component.html',
 })
@@ -42,6 +44,8 @@ export class RecruitmentTrackingCandidateDetailContentComponent {
   readonly roundsChange = output<InterviewRound[]>();
   readonly editingRound = signal<InterviewRound | null>(null);
   readonly selectedStatus = signal<RecruitmentStatus>(RecruitmentStatuses.pending);
+  readonly interviewer = signal('');
+  readonly interviewDate = signal('');
   readonly statusCanvasOpened = signal(false);
   readonly statuses = recruitmentStatuses;
   readonly statusVariant = recruitmentStatusVariant;
@@ -55,6 +59,8 @@ export class RecruitmentTrackingCandidateDetailContentComponent {
   editRound(round: InterviewRound): void {
     this.editingRound.set(round);
     this.selectedStatus.set(round.status);
+    this.interviewer.set(round.interviewer === 'Chưa cập nhật' ? '' : round.interviewer);
+    this.interviewDate.set(round.interviewDate === 'Chưa cập nhật' ? '' : round.interviewDate.slice(0, 16));
     this.statusCanvasOpened.set(true);
   }
 
@@ -68,7 +74,7 @@ export class RecruitmentTrackingCandidateDetailContentComponent {
     if (!round) return;
     this.roundsChange.emit(
       this.rounds().map((item) =>
-        item.id === round.id ? { ...item, status: this.selectedStatus() } : item,
+        item.id === round.id ? { ...item, status: this.selectedStatus(), interviewer: this.interviewer().trim() || 'Chưa cập nhật', interviewDate: this.interviewDate() || 'Chưa cập nhật' } : item,
       ),
     );
     this.statusCanvasOpened.set(false);

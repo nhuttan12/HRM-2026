@@ -6,33 +6,6 @@
     (removeAction)="removeCandidate()"
   />
 
-  @if (message()) {
-    <p role="status" class="rounded-lg bg-slate-100 p-3 text-sm text-slate-800">{{ message() }}</p>
-  }
-  @if (loginRequired()) {
-    <form
-      class="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 p-4"
-      (ngSubmit)="login()"
-    >
-      <label
-        >Tên đăng nhập
-        <input class="block rounded border p-2" name="userName" [(ngModel)]="userName" required
-      /></label>
-      <label
-        >Mật khẩu
-        <input
-          class="block rounded border p-2"
-          name="password"
-          type="password"
-          [(ngModel)]="password"
-          required
-      /></label>
-      <button class="rounded bg-blue-600 px-4 py-2 text-white" type="submit" [disabled]="busy()">
-        Đăng nhập
-      </button>
-    </form>
-  }
-
   <!-- Table -->
   <app-candidate-profile-table
     [candidates]="candidates()"
@@ -128,9 +101,6 @@
         maxlength="255"
         required
     /></label>
-    @if (message()) {
-      <p role="alert" class="text-red-600 md:col-span-2">{{ message() }}</p>
-    }
     <div class="md:col-span-2">
       <button
         type="submit"

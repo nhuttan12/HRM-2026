@@ -1,0 +1,54 @@
+<section class="space-y-5">
+  <h2 class="text-xl font-semibold text-slate-900">Đàm phán ứng viên</h2>
+  @if (loading()) { <p role="status">Đang tải thông tin...</p> }
+  @else if (state(); as info) {
+    <div class="space-y-3 rounded-xl border border-slate-200 p-5 text-sm">
+      <p><strong>Ứng viên:</strong> {{ candidate().fullName }}</p>
+      <p><strong>Email:</strong> {{ candidate().email }}</p>
+      <p><strong>Trạng thái:</strong> {{ labels[info.state] }}</p>
+      @if (info.sentAtUtc) { <p><strong>Đã gửi:</strong> {{ info.sentAtUtc | date:'dd/MM/yyyy HH:mm' }}</p> }
+      @if (info.respondedAtUtc) { <p><strong>Đã phản hồi:</strong> {{ info.respondedAtUtc | date:'dd/MM/yyyy HH:mm' }}</p> }
+      @if (info.responseSource === 'manual') { <p><strong>Nguồn phản hồi:</strong> Nhân sự ghi nhận thủ công{{ info.respondedBy ? ' · ' + info.respondedBy : '' }}</p> }
+      @if (info.responseSource === 'link') { <p><strong>Nguồn phản hồi:</strong> Ứng viên xác nhận qua liên kết</p> }
+      @if (info.employeeCode) { <p><strong>Mã nhân viên:</strong> {{ info.employeeCode }}</p> }
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:opacity-40" [disabled]="busy() || !info.eligible || info.state === 'sending' || info.state === 'onboarded'" (click)="response.set(''); responseOpen.set(true)">Cập nhật trạng thái phản hồi</button>
+      <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:opacity-40" [disabled]="busy()" (click)="refresh()">Làm mới</button>
+    </div>
+    @if (!info.eligible && info.state !== 'onboarded') { <p class="text-sm text-amber-700">Ứng viên cần đậu tất cả vòng và ở cột Đã tuyển trước khi gửi email.</p> }
+    @if (info.state === 'failed') { <p class="text-sm text-amber-700">Việc gửi chưa được xác nhận. Kiểm tra hộp thư trước khi thử lại để tránh gửi trùng.</p> }
+    @if (info.state === 'sending') { <p class="text-sm text-amber-700">Email đang được xử lý. Liên hệ quản trị viên nếu trạng thái không thay đổi.</p> }
+    @if (info.state === 'not_sent' || info.state === 'failed') {
+      <button type="button" class="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white disabled:opacity-40" [disabled]="!info.eligible || busy()" (click)="openPreview()">Gửi email xác nhận</button>
+    }
+    @if (info.state === 'accepted') {
+      <button type="button" class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white disabled:opacity-40" [disabled]="!info.eligible || busy()" (click)="action('onboard')">Onboard thành nhân viên</button>
+    }
+  } @else { <p class="text-sm text-red-700">Không thể tải thông tin đàm phán.</p> }
+</section>
+
+<lib-canvas [opened]="previewOpen()" title="Xem trước email xác nhận" width="min(640px, 100%)" (closed)="previewOpen.set(false)">
+  @if (preview(); as mail) {
+    <div class="space-y-4">
+      <label class="block text-sm font-semibold text-slate-700">Người nhận<input class="mt-1 w-full rounded border border-slate-300 bg-slate-50 p-3 font-normal" [value]="mail.recipient" readonly /></label>
+      <label class="block text-sm font-semibold text-slate-700">Tiêu đề<input class="mt-1 w-full rounded border border-slate-300 bg-slate-50 p-3 font-normal" [value]="mail.subject" readonly /></label>
+      <label class="block text-sm font-semibold text-slate-700">Nội dung<textarea class="mt-1 min-h-64 w-full rounded border border-slate-300 bg-slate-50 p-3 font-normal" [value]="mail.body" readonly></textarea></label>
+      <p class="text-sm text-slate-500">Liên kết riêng sẽ được tạo khi gửi; bản xem trước không gửi email.</p>
+      <button type="button" class="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white disabled:opacity-40" [disabled]="busy()" (click)="action('send')">Xác nhận gửi email</button>
+    </div>
+  }
+</lib-canvas>
+
+<lib-canvas [opened]="responseOpen()" title="Ghi nhận phản hồi ứng viên" width="min(520px, 100%)" (closed)="responseOpen.set(false)">
+  <div class="space-y-4">
+    <p class="text-sm text-slate-600">Ghi nhận thủ công phản hồi bạn đã nhận từ ứng viên. Thao tác này không xác nhận rằng email đã được gửi.</p>
+    <label for="candidate-response" class="block text-sm font-semibold text-slate-700">Phản hồi của ứng viên</label>
+    <select id="candidate-response" class="w-full rounded border border-slate-300 bg-white p-3" [value]="response()" (change)="response.set($any($event.target).value)">
+      <option value="">Chọn phản hồi</option>
+      <option value="accepted">Ứng viên chấp nhận làm nhân viên</option>
+      <option value="declined">Ứng viên từ chối</option>
+    </select>
+    <button type="button" class="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white disabled:opacity-40" [disabled]="busy() || !response()" (click)="saveResponse()">Lưu phản hồi</button>
+  </div>
+</lib-canvas>

@@ -7,7 +7,7 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 To start a local development server, run:
 
 ```bash
-ng serve
+npm start
 ```
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
@@ -35,6 +35,13 @@ server URL from the OpenAPI document. The frontend sends cookies to that API;
 for state-changing calls, fetch a CSRF token before login, then fetch a new token
 after login and pass it as `X-CSRF-TOKEN`. Regenerate the client when the backend
 contract changes. Generation replaces stale files inside `src/app/apis/`.
+
+The `/login` page uses the generated authentication client. A route guard checks
+the current session through `GET /api/auth/me`, and the backend validates the
+HttpOnly cookie on protected requests. If a protected API returns HTTP 401, the
+frontend opens `/login` and restores the previous local URL after login. HTTP 403,
+invalid login credentials and network failures are handled separately; no token
+is read or stored in browser JavaScript. The backend has no refresh-token flow.
 
 ## Code scaffolding
 

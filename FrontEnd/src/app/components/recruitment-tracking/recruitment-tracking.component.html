@@ -21,6 +21,7 @@
       class="block min-h-0 flex-1"
       [loading]="kanbanLoading()"
       [stages]="stages()"
+      [busy]="busy()"
       (stagesChange)="updateBoard($event)"
       (addCandidate)="addCandidateOpened.set(true)"
       (candidateDetail)="openCandidateDetail($event)"
@@ -43,6 +44,7 @@
     <app-recruitment-tracking-add-candidate
       [opened]="addCandidateOpened()"
       [excludedIds]="assignedCandidateIds()"
+      [busy]="busy()"
       (added)="addCandidates($event)"
       (closed)="addCandidateOpened.set(false)"
     />
@@ -80,7 +82,7 @@
         <lib-label [text]="row.status" [variant]="statusVariant(row.status)" />
       </ng-template>
       <lib-hrm-table
-        [data]="batches"
+        [data]="batches()"
         [columns]="columns"
         [cellTemplates]="{ status: statusCell }"
         (rowDoubleClick)="openBatch($event)"

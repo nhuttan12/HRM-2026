@@ -38,5 +38,6 @@
       [active]="activeSection() === sections.interviews"
       (selected)="sectionChange.emit(sections.interviews)"
     />
+    <lib-sidebar-menu-item class="flex-1" label="Đàm phán ứng viên" icon="pi pi-envelope" [active]="activeSection() === sections.negotiation" (selected)="sectionChange.emit(sections.negotiation)" />
   </nav>
 </aside>

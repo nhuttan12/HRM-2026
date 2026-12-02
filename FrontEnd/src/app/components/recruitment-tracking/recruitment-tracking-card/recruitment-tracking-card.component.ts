@@ -1,4 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { TrackingCandidate } from '../recruitment-tracking.model';
 import { LibTextComponent } from '../../libs/lib-text/lib-text.component';
 import { LibLabelComponent } from '../../libs/lib-label/lib-label.component';
@@ -8,7 +9,7 @@ import { RouterLink } from '@angular/router';
 @Component({
   selector: 'app-recruitment-tracking-card',
   standalone: true,
-  imports: [LibTextComponent, LibLabelComponent, RouterLink],
+  imports: [LibTextComponent, LibLabelComponent, RouterLink, DatePipe],
   templateUrl: './recruitment-tracking-card.component.html',
 })
 export class RecruitmentTrackingCardComponent {

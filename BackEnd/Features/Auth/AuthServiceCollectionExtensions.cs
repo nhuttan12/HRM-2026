@@ -91,17 +91,20 @@ public static class AuthServiceCollectionExtensions
                     {
                         identity.AddClaim(new Claim(ClaimTypes.Role, role));
                     }
+                    foreach (var permission in await sessions.GetPermissionsAsync(userId, context.HttpContext.RequestAborted))
+                    {
+                        identity.AddClaim(new Claim("permission", permission));
+                    }
                 }
             };
         });
 
-        // These current policies use fixed role names; database permission grants are not yet enforced.
         services.AddAuthorization(options =>
         {
-            options.AddPolicy("Candidates.Read", p => p.RequireRole("Admin", "HR", "HiringManager"));
-            options.AddPolicy("Candidates.Write", p => p.RequireRole("Admin", "HR"));
+            foreach (var permission in new[] { "Candidates.Read.All", "Candidates.Create", "Candidates.Write.All", "RecruitmentBatches.Read.All", "RecruitmentBatches.Write.All", "RecruitmentBatches.Create", "Employees.Create" })
+                options.AddPolicy(permission, p => p.RequireAssertion(c => c.User.IsInRole("Admin") || c.User.HasClaim("permission", permission)));
             options.AddPolicy("Users.Manage", p => p.RequireRole("Admin"));
-            options.AddPolicy("RecruitmentBatches.Create", p => p.RequireRole("Admin", "HR"));
+            options.AddPolicy("Roles.Manage", p => p.RequireRole("Admin"));
         });
 
         return services;

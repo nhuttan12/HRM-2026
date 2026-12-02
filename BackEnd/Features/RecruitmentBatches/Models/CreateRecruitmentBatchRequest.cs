@@ -23,3 +23,12 @@ public sealed class CreateRecruitmentBatchRequest : IValidatableObject
 
 public sealed record CreatedRecruitmentBatch(long Id, string Code, string Name, string Position,
     int Quantity, DateOnly StartDate, DateOnly EndDate, string Status, decimal? ExperienceYears);
+
+public sealed record RecruitmentItem(long Id, string Code, string Name, string Position,
+    int Quantity, DateOnly StartDate, DateOnly EndDate, string Status, decimal? ExperienceYears);
+
+public sealed class OpenFromProposalRequest
+{
+    [Range(1, long.MaxValue)] public long ProposalId { get; init; }
+    [Required, StringLength(255)] public string Code { get; init; } = "";
+}

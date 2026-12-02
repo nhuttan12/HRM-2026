@@ -1,0 +1,60 @@
+<main class="flex min-h-dvh items-center justify-center bg-slate-50 px-4 py-8">
+  <section
+    class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+  >
+    <div class="mb-7 flex items-center gap-3">
+      <div class="flex size-11 items-center justify-center rounded-xl bg-blue-600 text-white">
+        <i class="pi pi-users text-xl" aria-hidden="true"></i>
+      </div>
+      <div>
+        <h1 class="text-xl font-bold text-slate-900">HRM</h1>
+        <p class="text-sm text-slate-500">Quản lý nhân sự</p>
+      </div>
+    </div>
+    <h2 class="text-2xl font-semibold text-slate-900">Đăng nhập</h2>
+    <p class="mt-2 text-sm text-slate-600">
+      {{
+        expired
+          ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+          : 'Đăng nhập để tiếp tục sử dụng hệ thống.'
+      }}
+    </p>
+    <form class="mt-6 flex flex-col gap-4" (ngSubmit)="login()" #loginForm="ngForm">
+      <label class="text-sm font-medium text-slate-700" for="userName">Tên đăng nhập</label>
+      <input
+        id="userName"
+        name="userName"
+        class="-mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3 outline-blue-600"
+        [(ngModel)]="userName"
+        autocomplete="username"
+        required
+      />
+      <label class="text-sm font-medium text-slate-700" for="password">Mật khẩu</label>
+      <input
+        id="password"
+        name="password"
+        type="password"
+        class="-mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3 outline-blue-600"
+        [(ngModel)]="password"
+        autocomplete="current-password"
+        required
+      />
+      @if (error()) {
+        <p role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ error() }}</p>
+      }
+      <button
+        type="submit"
+        class="mt-2 min-h-11 rounded-lg bg-blue-600 px-4 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+        [disabled]="busy() || loginForm.invalid"
+      >
+        {{ busy() ? 'Đang đăng nhập...' : 'Đăng nhập' }}
+      </button>
+    </form>
+    <p class="mt-6 text-center text-sm text-slate-600">
+      Nhân sự chưa có tài khoản?
+      <a routerLink="/register" class="font-semibold text-blue-700 hover:underline"
+        >Đăng ký tài khoản</a
+      >
+    </p>
+  </section>
+</main>

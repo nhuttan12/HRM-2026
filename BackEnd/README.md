@@ -2,7 +2,7 @@
 
 The backend uses SQL Server as the source of truth. SQL changes are versioned in `../Script/`; EF models are generated from the installed schema. The authentication implementation is a work in progress and requires integration and security testing before deployment.
 
-The schema includes permission definitions, role-permission grants, and assignments of users to candidates and recruitment batches. Assignment records do not grant access on their own. The current API authorization policies still use hard-coded role names and do not yet enforce these permission grants or assignment scopes; do not rely on the new tables for access control until the API is updated and tested. Permission definitions are seeded without granting them to any role. Self-registered users are created without roles; authorization must be assigned separately.
+The schema includes permission definitions, role-permission grants, and assignments of users to candidates and recruitment batches. Candidate and recruitment API actions listed below enforce role grants; assigned-record scopes are not implemented. Assignment records do not grant access. Self-registered users have no roles; assign roles separately. Only Admin can manage permission grants and Admin retains all access as a recovery role.
 
 Application-wide service and middleware registration is grouped in `Infrastructure/`. Feature-specific authentication configuration and CSRF middleware live in `Features/Auth/`, while shared stored procedure access is registered in `Common/Data/`.
 
@@ -34,10 +34,12 @@ The script reads `.env` for scaffolding; the running API still reads its connect
 
 6. For local development only, run `../Script/init-user.sql` to add the sample accounts `admin`, `hr01`, `hr02`, `hrlead`, and `manager01`. Their initial password is `HrmDev@2026!`. Each password is stored as an independently salted ASP.NET Core Identity hash. The script only creates missing accounts; it does not reset existing passwords or role assignments. Do not run this sample seed in production.
 
+7. For an existing installation transitioning from hard-coded role policies, apply `../Script/migrations/20261202-seed-existing-role-permissions.sql` once. It preserves the former HR and HiringManager access and refuses to run when grants already exist. For an installation with existing grants, reconcile the new policy explicitly before deploying. Run `script.sql` before starting the new API.
+
 ## Authentication flow
 
 - `GET /api/auth/csrf` returns a request token in `data.requestToken` and its header name in `data.headerName`, and sets an antiforgery cookie. Send credentials with cookies enabled.
-- `POST /api/auth/register` accepts `{ "userName": "...", "password": "..." }`, requires the CSRF header, and creates an account without roles. A duplicate username returns HTTP 409.
+- `POST /api/auth/register` accepts `{ "userName": "...", "password": "..." }`, requires the CSRF header, and creates an account without roles. The trimmed username is limited to 256 characters and the password must contain 12–1024 characters and not be whitespace only. A duplicate username returns HTTP 409. Registration is public and does not verify employment or notify an administrator; role assignment remains a separate administrative process.
 - Send the token in `X-CSRF-TOKEN` when calling `POST /api/auth/login` with `{ "userName": "...", "password": "..." }`. A successful login sets a Secure, HttpOnly, SameSite=Strict JWT cookie. Fetch a new CSRF token after signing in.
 - `GET /api/auth/me` returns the current user and roles in `data`. `POST /api/auth/logout` revokes the server-side session and deletes the cookie; send the CSRF header. Fetch another CSRF token after logout.
 - JWT expires after 30 minutes; there is no refresh-token flow. The database session and current roles are checked on every authenticated request.
@@ -46,7 +48,7 @@ Use `IStoredProcedureExecutor` through dependency injection for parameterized st
 
 ## Direct recruitment batch creation
 
-`POST /api/recruitment-batches` requires an authenticated Admin or HR user and a current CSRF token. Supply `code`, `name`, `position`, a positive `quantity`, `startDate`, `endDate` and optional `experienceYears` (nonnegative, up to two decimal places). The end date cannot precede the start date. A successful call returns HTTP 201 and the created batch in the response envelope; an existing code returns 409. The procedure creates a direct batch with status `Đang mở` and records the signed-in user as its creator and opener. Requirements for skills, degrees and certificates and creation from a proposal are not included.
+`POST /api/recruitment-batches` requires `RecruitmentBatches.Create` (or Admin) and a current CSRF token. Supply `code`, `name`, `position`, a positive `quantity`, `startDate`, `endDate` and optional `experienceYears` (nonnegative, up to two decimal places). The end date cannot precede the start date. A successful call returns HTTP 201 and the created batch in the response envelope; an existing code returns 409. The procedure creates a direct batch with status `Đang mở` and records the signed-in user as its creator and opener. Requirements for skills, degrees and certificates are not included.
 
 In Development, Swagger UI is available at `https://localhost:7206/swagger` with the HTTPS launch profile. Get a CSRF token, log in, get a fresh token and pass it in `X-CSRF-TOKEN` to try the creation endpoint. To run the local integration check with an existing development account, use PowerShell 7:
 
@@ -56,9 +58,48 @@ pwsh -File scripts/verify-recruitment-api.ps1 -Password '<development password>'
 
 The check creates a uniquely named test batch and deletes that batch afterward.
 
+## Recruitment proposals and batches
+
+`GET /api/recruitment-batches` and `GET /api/recruitment-batches/proposals` return the current lists. `POST /api/recruitment-batches/proposals` accepts the same basic fields as direct creation and creates a proposal in `Chờ duyệt` status. `POST /api/recruitment-batches/from-proposal` accepts `proposalId` and a new batch `code`. It atomically creates the batch from a pending proposal and marks the proposal `Đã duyệt`; duplicate batch codes and proposals already opened return 409, and missing proposals return 404. GET requires `RecruitmentBatches.Read.All`; POST requires `RecruitmentBatches.Create` and CSRF. Admin bypasses these action checks. Apply `../Script/script.sql` after updating the API. The lists currently return all records without server-side pagination. Run `pwsh -File scripts/verify-recruitment-workflow.ps1 -Password '<development password>' -BaseUrl https://localhost:7207` against a development server; it deletes its own uniquely named test records.
+
+## Recruitment tracking
+
+Apply `../Script/script.sql` and then `../Script/recruitment-tracking-procedures.sql` to the development database. The board lists candidates linked to an open recruitment batch, adds candidates, moves them between stages and updates interview-round statuses. Adding an application creates screening and interview rounds with no interviewer or date yet. The board and rounds are stored in SQL; ordering within a stage is not persisted. Existing applications without interview rounds continue to show an empty list.
+
+`GET /api/recruitment-batches/{batchId}/tracking/candidates` and `GET /api/recruitment-batches/{batchId}/tracking/candidates/{candidateId}/rounds` require both `RecruitmentBatches.Read.All` and `Candidates.Read.All`. Adding candidates, moving a stage and updating a round additionally require `RecruitmentBatches.Write.All` and CSRF. Admin bypasses permission grants. Grant the write permission to appropriate roles in the role-permissions page; existing grants are not changed automatically. Write operations reject closed batches, duplicate applications and stale stage or status updates. No assigned-record scope is implemented.
+
+Run `sqlcmd -S '.\SQLEXPRESS' -d HRM_2026 -E -b -f 65001 -i ../Script/verify-recruitment-tracking.sql` for a transactional SQL check. `pwsh -File scripts/verify-tracking-api.ps1 -Password '<development admin password>'` checks authentication, CSRF, API and SQL together and removes its uniquely named test records; use only with the local development database.
+
+## Candidate negotiation and onboarding
+
+Apply `../Script/migrations/20261202-candidate-negotiation.sql` and `../Script/migrations/20261202-negotiation-response-audit.sql`, then `../Script/recruitment-tracking-procedures.sql`, `../Script/candidate-negotiation-procedures.sql` and `../Script/script.sql`. The migration introduces a basic `Employee` table; reconcile any pre-existing employee schema before applying it. Schedule fields are edited in the interview-round dialog. The board shows the current stage's interviewer/date when available, otherwise the most recent populated round.
+
+The **Đàm phán ứng viên** tab lets an authorized recruiter preview and send an invitation only after all interview rounds are passed and the candidate is in the `hired` stage. The preview is read-only and comes from the same template as the actual email; the personal link is generated at send time. The backend refuses to send if the reviewed recipient or content has changed. The email addresses the candidate by name and contains an HTTPS link valid for 14 days. Opening the link alone does not record a response: the candidate must select accept or decline. The random, single-use token is stored only as a hash. The tab also lets an authorized recruiter record acceptance or refusal manually, including before email is sent; this is explicitly labeled as a manual entry, records the actor, and does not claim an email was sent. A manual response supersedes an outstanding confirmation link. An accepted candidate can be onboarded once, producing an employee record copied from the candidate. Sending and recording a response require the existing tracking permissions; onboarding additionally requires `Employees.Create`, which an Admin must grant explicitly. Existing role grants are not changed.
+
+Email is not configured by default. Set these values with User Secrets or a secrets manager, then restart the backend:
+
+```powershell
+dotnet user-secrets set 'Email:SmtpHost' '<smtp-host>'
+dotnet user-secrets set 'Email:SmtpPort' '587'
+dotnet user-secrets set 'Email:SmtpUser' '<smtp-user>'
+dotnet user-secrets set 'Email:SmtpPassword' '<smtp-password>'
+dotnet user-secrets set 'Email:From' '<sender-email>'
+dotnet user-secrets set 'Email:PublicAppUrl' 'https://<public-frontend-origin>'
+```
+
+The SMTP server must support STARTTLS. `PublicAppUrl` must be an HTTPS frontend URL accessible to candidates, with `/api` routed to the backend; localhost is not accessible to external candidates. The application does not monitor replies sent directly to the mailbox: it records acceptance or refusal through the confirmation link. A transport failure can leave delivery uncertain; check the mailbox before retrying. An interrupted request may leave the status `sending`, requiring administrative investigation. No email is sent merely by moving a card.
+
+Run `sqlcmd -S '.\SQLEXPRESS' -d HRM_2026 -E -b -f 65001 -i ../Script/verify-candidate-negotiation.sql` for the rollback-only database check. The API verification script simulates an invitation and does not send email; configure a dedicated test SMTP server and test recipient to verify real delivery.
+
 ## Candidate APIs
 
-Swagger lists the candidate endpoints under **Candidates**. `GET /api/candidates` searches name, code or email and returns one-based pages; `GET /api/candidates/{code}` loads the profile and its related sections. `POST /api/candidates` creates its basic fields, and `DELETE /api/candidates/{id}` deletes the profile and its sections; deletion returns 409 if recruitment history refers to that candidate. Reads require the `Candidates.Read` role policy; writes require `Candidates.Write` and a CSRF token. Examples and descriptions are shown in Swagger. To verify against the local database, run `pwsh -File scripts/verify-candidate-api.ps1 -Password '<development password>'`. The script creates and deletes only its own uniquely named test profile.
+Swagger lists the candidate endpoints under **Candidates**. `GET /api/candidates` searches name, code or email and returns one-based pages; `GET /api/candidates/{code}` loads the profile and its related sections. `POST /api/candidates` creates its basic fields, and `DELETE /api/candidates/{id}` deletes the profile and its sections; deletion returns 409 if recruitment history refers to that candidate. Reads require `Candidates.Read.All`, creation requires `Candidates.Create`, and update/delete require `Candidates.Write.All`; writes also require a CSRF token. Admin bypasses these action checks. Examples and descriptions are shown in Swagger. To verify against the local database, run `pwsh -File scripts/verify-candidate-api.ps1 -Password '<development password>'`. The script creates and deletes only its own uniquely named test profile.
+
+## Role permissions
+
+The Admin-only `GET /api/role-permissions` lists roles and supported action grants. `PUT /api/role-permissions/{roleId}` accepts `permissionId` and `granted` and requires a CSRF token. Admin grants cannot be modified through the endpoint. Candidate, recruitment batch and recruitment tracking actions are enforced using current grants on each authenticated request; permissions for assigned records, assignment management and other future actions are not yet enforced or exposed by the page. Recruitment batch listing requires `RecruitmentBatches.Read.All`; creation requires `RecruitmentBatches.Create`. Tracking permissions are described above. Changes take effect in existing sessions on the next request. Verify with `pwsh -File scripts/verify-permissions-api.ps1 -AdminPassword '<development password>'` against a development server on port 7207; it creates and removes its own test user and role.
+
+`PUT /api/candidates/{code}` replaces the basic fields (`fullName`, `email`, `phone`, `position`, `applicationDate`, and `educationLevel`); the candidate code and related sections are unchanged. It returns 204 on success or 404 when the code does not exist. Apply `../Script/script.sql` before using this endpoint.
 
 ## Adding an API
 

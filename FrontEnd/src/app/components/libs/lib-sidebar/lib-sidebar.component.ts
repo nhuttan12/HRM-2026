@@ -29,5 +29,10 @@ export class LibSidebarComponent {
       icon: 'pi pi-chart-line',
       routerLink: '/recruitment-tracking',
     },
+    {
+      label: 'Phân quyền',
+      icon: 'pi pi-shield',
+      routerLink: '/role-permissions',
+    },
   ];
 }

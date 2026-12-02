@@ -26,6 +26,8 @@
       <i class="pi pi-briefcase text-slate-400" aria-hidden="true"></i
       ><lib-text tag="span" [text]="candidate().position" />
     </div>
+    <div class="flex items-center gap-2"><i class="pi pi-user text-slate-400" aria-hidden="true"></i><span>Người phỏng vấn: {{ candidate().interviewer || 'Chưa cập nhật' }}</span></div>
+    <div class="flex items-center gap-2"><i class="pi pi-calendar text-slate-400" aria-hidden="true"></i><span>Ngày phỏng vấn: {{ candidate().interviewDate ? (candidate().interviewDate | date:'dd/MM/yyyy HH:mm') : 'Chưa cập nhật' }}</span></div>
     <div class="flex flex-wrap items-center gap-2 pt-1">
       <lib-text tag="span" text="Tình trạng:" className="text-xs font-medium text-slate-500" />
       <lib-label

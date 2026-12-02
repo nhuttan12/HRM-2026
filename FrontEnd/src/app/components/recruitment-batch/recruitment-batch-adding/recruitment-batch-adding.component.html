@@ -1,10 +1,79 @@
 <lib-canvas
   [opened]="opened()"
-  title="Mở đợt tuyển dụng trực tiếp"
-  width="100%"
+  [title]="proposal() ? 'Mở đề xuất tuyển dụng' : 'Mở đợt tuyển dụng trực tiếp'"
+  width="min(720px, 100vw)"
   (closed)="closed.emit()"
 >
   @if (opened()) {
-    <lib-recruitment-batch-detail [adding]="true" />
+    <form class="grid gap-4 md:grid-cols-2" #formRef="ngForm" (ngSubmit)="submit()">
+      <label
+        >Mã *<input
+          class="block w-full rounded border p-2"
+          name="code"
+          [(ngModel)]="form().code"
+          required
+          maxlength="255"
+      /></label>
+      <label
+        >Tên *<input
+          class="block w-full rounded border p-2"
+          name="name"
+          [(ngModel)]="form().name"
+          required
+          maxlength="255"
+      /></label>
+      <label
+        >Vị trí tuyển dụng *<input
+          class="block w-full rounded border p-2"
+          name="position"
+          [(ngModel)]="form().position"
+          required
+          maxlength="255"
+      /></label>
+      <label
+        >Số lượng *<input
+          class="block w-full rounded border p-2"
+          name="quantity"
+          type="number"
+          [(ngModel)]="form().quantity"
+          required
+          min="1"
+          step="1"
+      /></label>
+      <label
+        >Ngày bắt đầu *<input
+          class="block w-full rounded border p-2"
+          name="startDate"
+          type="date"
+          [(ngModel)]="form().startDate"
+          required
+      /></label>
+      <label
+        >Ngày kết thúc *<input
+          class="block w-full rounded border p-2"
+          name="endDate"
+          type="date"
+          [(ngModel)]="form().endDate"
+          required
+      /></label>
+      <label
+        >Số năm kinh nghiệm<input
+          class="block w-full rounded border p-2"
+          name="experienceYears"
+          type="number"
+          [(ngModel)]="form().experienceYears"
+          min="0"
+          step="0.01"
+      /></label>
+      <div class="md:col-span-2">
+        <button
+          class="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-40"
+          type="submit"
+          [disabled]="busy() || formRef.invalid"
+        >
+          {{ proposal() ? 'Tạo đề xuất' : 'Mở đợt tuyển dụng' }}
+        </button>
+      </div>
+    </form>
   }
 </lib-canvas>

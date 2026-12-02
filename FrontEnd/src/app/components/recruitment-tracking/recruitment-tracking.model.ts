@@ -35,6 +35,8 @@ export interface InterviewRound {
 
 export interface TrackingCandidate extends Candidate {
   recruitmentStatus: RecruitmentStatus;
+  interviewer?: string;
+  interviewDate?: string | null;
 }
 
 export interface TrackingStage {

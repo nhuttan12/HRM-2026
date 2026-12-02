@@ -21,16 +21,27 @@
       <lib-save-button
         label="Thêm ứng viên"
         icon="pi pi-plus"
-        [disabled]="selected().length === 0"
+        [disabled]="selected().length === 0 || busy() || loading()"
         (saveAction)="addSelected()"
       />
     </div>
     <lib-input
       label="Tìm kiếm ứng viên"
-      placeholder="Tên, mã, email, số điện thoại hoặc vị trí"
+      placeholder="Tên, mã hoặc email"
       [value]="keyword()"
       (valueChange)="keyword.set($event)"
     />
+    <button
+      type="button"
+      class="self-start rounded-lg border border-slate-300 px-4 py-2 text-sm"
+      [disabled]="loading() || busy()"
+      (click)="search(1)"
+    >
+      Tìm kiếm
+    </button>
+    @if (loading()) {
+      <p role="status">Đang tải ứng viên...</p>
+    }
     <lib-text
       tag="p"
       [text]="'Đã chọn: ' + selected().length"
@@ -43,5 +54,24 @@
       [selectedData]="selected()"
       (selectedDataChange)="selected.set($event)"
     />
+    <div class="flex items-center gap-3 text-sm">
+      <button
+        type="button"
+        class="rounded border px-3 py-2 disabled:opacity-40"
+        [disabled]="page() <= 1 || loading() || busy()"
+        (click)="search(page() - 1)"
+      >
+        Trang trước
+      </button>
+      <span>Trang {{ page() }} / {{ totalPages() || 1 }}</span>
+      <button
+        type="button"
+        class="rounded border px-3 py-2 disabled:opacity-40"
+        [disabled]="page() >= totalPages() || loading() || busy()"
+        (click)="search(page() + 1)"
+      >
+        Trang sau
+      </button>
+    </div>
   </div>
 </lib-canvas>

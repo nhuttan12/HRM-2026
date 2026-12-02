@@ -34,6 +34,7 @@ import {
 export class RecruitmentTrackingKanbanComponent {
   readonly stages = input.required<TrackingStage[]>();
   readonly loading = input(false);
+  readonly busy = input(false);
   readonly stagesChange = output<TrackingStage[]>();
   readonly addCandidate = output<void>();
   readonly candidateDetail = output<TrackingCandidate>();
@@ -71,6 +72,7 @@ export class RecruitmentTrackingKanbanComponent {
   };
 
   drop(event: CdkDragDrop<TrackingCandidate[]>): void {
+    if (this.busy()) return;
     if (event.previousContainer === event.container && event.previousIndex === event.currentIndex)
       return;
     const stages = this.copyStages();

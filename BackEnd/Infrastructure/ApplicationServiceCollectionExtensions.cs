@@ -4,6 +4,8 @@ using BackEnd.Common.Responses;
 using BackEnd.Features.Auth;
 using BackEnd.Features.RecruitmentBatches;
 using BackEnd.Features.Candidates;
+using BackEnd.Features.Permissions;
+using BackEnd.Features.RecruitmentTracking;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BackEnd.Infrastructure;
@@ -38,7 +40,11 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<SearchCandidatesService>();
         services.AddScoped<GetCandidateService>();
         services.AddScoped<CreateCandidateService>();
+        services.AddScoped<UpdateCandidateService>();
         services.AddScoped<DeleteCandidateService>();
+        services.AddScoped<PermissionService>();
+        services.AddScoped<RecruitmentTrackingService>();
+        services.AddScoped<NegotiationService>();
 
         // Allow credentialed browser requests only from explicitly configured origins.
         var origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];

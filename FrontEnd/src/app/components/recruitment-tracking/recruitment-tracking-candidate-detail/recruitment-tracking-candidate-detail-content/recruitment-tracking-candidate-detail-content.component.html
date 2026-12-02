@@ -34,11 +34,13 @@
         />
       </div>
     </div>
+  } @else if (activeSection() === sections.negotiation) {
+    <app-negotiation [candidate]="candidate()" [batch]="batch()" />
   } @else {
     <lib-text tag="h2" text="Vòng phỏng vấn" className="text-xl font-semibold text-slate-900" />
     <lib-text
       tag="p"
-      text="Thông tin vòng phỏng vấn minh họa; thay đổi chỉ lưu trong phiên hiện tại."
+      text="Xem và cập nhật trạng thái từng vòng phỏng vấn."
       className="mt-1 text-sm text-slate-500"
     />
     <ng-template #statusCell let-round>
@@ -67,6 +69,14 @@
       [text]="editingRound()?.name ?? ''"
       className="text-sm font-medium text-slate-700"
     />
+    <div>
+      <label for="interviewer" class="mb-2 block text-sm font-medium text-slate-700">Người phỏng vấn</label>
+      <input id="interviewer" class="w-full rounded-lg border border-slate-300 px-3 py-2" maxlength="255" [value]="interviewer()" (input)="interviewer.set($any($event.target).value)" />
+    </div>
+    <div>
+      <label for="interview-date" class="mb-2 block text-sm font-medium text-slate-700">Ngày và giờ phỏng vấn</label>
+      <input id="interview-date" type="datetime-local" class="w-full rounded-lg border border-slate-300 px-3 py-2" [value]="interviewDate()" (input)="interviewDate.set($any($event.target).value)" />
+    </div>
     <div>
       <label for="interview-round-status" class="mb-2 block text-sm font-medium text-slate-700"
         >Trạng thái vòng phỏng vấn</label

@@ -36,6 +36,12 @@ try {
     foreach ($section in @('skills', 'workHistories', 'degrees', 'certificates', 'relatives')) {
         if ($null -eq $profile.$section -or $profile.$section -isnot [array]) { throw "Detail section $section must be an array." }
     }
+    $body.fullName = "Updated $code"
+    $body.position = 'Tester'
+    Expect (Request PUT "/api/candidates/$code" $body $token) 204 'Update'
+    $updated = (Request GET "/api/candidates/$code").Content | ConvertFrom-Json
+    if ($updated.data.fullName -ne $body.fullName -or $updated.data.position -ne $body.position) { throw 'Updated fields did not persist.' }
+    Expect (Request PUT '/api/candidates/does-not-exist' $body $token) 404 'Update missing'
     Expect (Request DELETE "/api/candidates/$id" $null $token) 204 'Delete'
     $id = $null
     Expect (Request GET "/api/candidates/$code") 404 'Deleted detail'

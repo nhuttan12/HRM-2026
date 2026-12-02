@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+<div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
   <!-- Tiêu đề -->
   <div>
     <lib-text tag="h2" text="Hồ sơ ứng viên" className="text-xl font-semibold text-surface-900" />
@@ -11,10 +11,10 @@
   </div>
 
   <!-- Thao tác -->
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="flex min-w-0 flex-wrap items-center gap-2">
     <!-- Tìm kiếm -->
     <lib-search-button
-      class="w-full sm:w-auto"
+      class="min-w-[12rem] max-w-[26rem] flex-1"
       [keyword]="searchKeyword()"
       (keywordChange)="searchKeyword.set($event)"
       placeholder="Tìm kiếm ứng viên..."

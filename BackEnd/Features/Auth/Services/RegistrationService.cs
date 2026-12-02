@@ -14,8 +14,9 @@ public sealed class RegistrationService(
 {
     public async Task<RegistrationStatus> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken)
     {
-        // Only empty or whitespace-only credentials are rejected at this stage.
-        if (string.IsNullOrWhiteSpace(request.UserName) || string.IsNullOrWhiteSpace(request.Password))
+        // Apply the same limits to every client, including direct API callers.
+        if (string.IsNullOrWhiteSpace(request.UserName) || request.UserName.Trim().Length > 256 ||
+            string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 12 || request.Password.Length > 1024)
         {
             return RegistrationStatus.InvalidInput;
         }

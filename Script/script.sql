@@ -34,6 +34,128 @@ BEGIN
 END;
 GO
 
+-- Recruitment lists share a common first result set.
+CREATE OR ALTER PROCEDURE dbo.Recruitment_List @Proposals BIT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @Proposals = 1
+        SELECT Id, Code, Name, Position, Quantity, StartDate, EndDate, Status, ExperienceYears FROM dbo.RecruitmentProposal ORDER BY Id DESC;
+    ELSE
+        SELECT Id, Code, Name, Position, Quantity, StartDate, EndDate, Status, ExperienceYears FROM dbo.RecruitmentBatch ORDER BY Id DESC;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.RecruitmentProposal_Create
+    @Code NVARCHAR(255), @Name NVARCHAR(255), @Position NVARCHAR(255), @Quantity INT,
+    @StartDate DATE, @EndDate DATE, @ExperienceYears DECIMAL(9,2)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @Id BIGINT;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.RecruitmentProposal WITH (UPDLOCK, HOLDLOCK) WHERE Code = @Code)
+        BEGIN
+            INSERT dbo.RecruitmentProposal (Code, Name, Position, Quantity, StartDate, EndDate, Status, ExperienceYears, ProposalDate)
+            VALUES (@Code, @Name, @Position, @Quantity, @StartDate, @EndDate, N'Chờ duyệt', @ExperienceYears, CONVERT(DATE, GETDATE()));
+            SET @Id = SCOPE_IDENTITY();
+        END;
+        COMMIT TRANSACTION;
+        SELECT Id, Code, Name, Position, Quantity, StartDate, EndDate, Status, ExperienceYears FROM dbo.RecruitmentProposal WHERE Id = @Id;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.RecruitmentBatch_CreateFromProposal
+    @ProposalId BIGINT, @Code NVARCHAR(255), @OpenedBy NVARCHAR(255), @Result INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @Result = 0;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.RecruitmentProposal WITH (UPDLOCK, HOLDLOCK) WHERE Id = @ProposalId)
+            SET @Result = 2;
+        ELSE IF NOT EXISTS (SELECT 1 FROM dbo.RecruitmentProposal WHERE Id = @ProposalId AND Status = N'Chờ duyệt')
+            SET @Result = 3;
+        ELSE IF NOT EXISTS (SELECT 1 FROM dbo.RecruitmentBatch WITH (UPDLOCK, HOLDLOCK) WHERE Code = @Code)
+        BEGIN
+            INSERT dbo.RecruitmentBatch (Code, Name, Position, Quantity, StartDate, EndDate, Status, ExperienceYears,
+                ProposalDate, ApprovedBy, ApprovedDate, OpenedBy, OpenedDate, CreatedBy, ProposalId)
+            SELECT @Code, Name, Position, Quantity, StartDate, EndDate, N'Đang mở', ExperienceYears,
+                ProposalDate, @OpenedBy, CONVERT(DATE, GETDATE()), @OpenedBy, CONVERT(DATE, GETDATE()), @OpenedBy, Id
+            FROM dbo.RecruitmentProposal WHERE Id = @ProposalId;
+            UPDATE dbo.RecruitmentProposal SET Status = N'Đã duyệt', ApprovedBy = @OpenedBy WHERE Id = @ProposalId;
+            SET @Result = 1;
+        END;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
+-- Load grants for each authenticated request so changes take effect immediately.
+CREATE OR ALTER PROCEDURE dbo.Auth_GetPermissions @UserId BIGINT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT DISTINCT p.Code FROM dbo.AppUserRole ur
+    JOIN dbo.AppRolePermission rp ON rp.RoleId = ur.RoleId
+    JOIN dbo.AppPermission p ON p.Id = rp.PermissionId WHERE ur.UserId = @UserId;
+END;
+GO
+
+-- Only expose capabilities enforced by the current API. Admin remains the recovery role.
+CREATE OR ALTER PROCEDURE dbo.RolePermission_List
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT r.Id, r.Name, p.Id, p.Code, p.Description,
+        CONVERT(BIT, CASE WHEN r.Name = N'Admin' OR rp.PermissionId IS NOT NULL THEN 1 ELSE 0 END),
+        CONVERT(BIT, CASE WHEN r.Name = N'Admin' THEN 0 ELSE 1 END)
+    FROM dbo.AppRole r CROSS JOIN dbo.AppPermission p
+    LEFT JOIN dbo.AppRolePermission rp ON rp.RoleId = r.Id AND rp.PermissionId = p.Id
+    WHERE p.Code IN (N'Candidates.Read.All', N'Candidates.Create', N'Candidates.Write.All', N'RecruitmentBatches.Read.All', N'RecruitmentBatches.Write.All', N'RecruitmentBatches.Create', N'Employees.Create')
+    ORDER BY r.Name, p.Code;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.RolePermission_Set @RoleId INT, @PermissionId INT, @Granted BIT, @Result INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @Result = 0;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF EXISTS (SELECT 1 FROM dbo.AppRole WHERE Id = @RoleId AND Name = N'Admin') SET @Result = 2;
+        ELSE IF EXISTS (SELECT 1 FROM dbo.AppRole WHERE Id = @RoleId)
+            AND EXISTS (SELECT 1 FROM dbo.AppPermission WHERE Id = @PermissionId AND Code IN (N'Candidates.Read.All', N'Candidates.Create', N'Candidates.Write.All', N'RecruitmentBatches.Read.All', N'RecruitmentBatches.Write.All', N'RecruitmentBatches.Create', N'Employees.Create'))
+        BEGIN
+            IF @Granted = 1 AND NOT EXISTS (SELECT 1 FROM dbo.AppRolePermission WITH (UPDLOCK, HOLDLOCK) WHERE RoleId = @RoleId AND PermissionId = @PermissionId)
+                INSERT dbo.AppRolePermission (RoleId, PermissionId) VALUES (@RoleId, @PermissionId);
+            IF @Granted = 0 DELETE dbo.AppRolePermission WHERE RoleId = @RoleId AND PermissionId = @PermissionId;
+            SET @Result = 1;
+        END;
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
+
 -- Look up account credentials and lockout state by normalized login name.
 CREATE OR ALTER PROCEDURE dbo.Auth_FindUserByNormalizedName
     @NormalizedUserName NVARCHAR(MAX)
@@ -211,6 +333,21 @@ BEGIN
         IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
         THROW;
     END CATCH;
+END;
+GO
+
+-- Update basic profile fields without changing related sections or the candidate code.
+CREATE OR ALTER PROCEDURE dbo.Candidate_Update
+    @Code NVARCHAR(255), @FullName NVARCHAR(255), @Email NVARCHAR(255),
+    @Phone NVARCHAR(255), @Position NVARCHAR(255), @ApplicationDate DATE,
+    @EducationLevel NVARCHAR(255), @Updated BIT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.Candidate SET FullName = @FullName, Email = @Email, Phone = @Phone,
+        Position = @Position, ApplicationDate = @ApplicationDate, EducationLevel = @EducationLevel
+    WHERE CandidateCode = @Code;
+    SET @Updated = CASE WHEN @@ROWCOUNT = 0 THEN 0 ELSE 1 END;
 END;
 GO
 

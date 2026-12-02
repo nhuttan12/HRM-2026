@@ -22,6 +22,16 @@ public sealed class CreateCandidateRequest
 }
 
 public sealed record CandidateSummary(long Id, string CandidateCode, string FullName, string Email, string Phone, string Position);
+/// <summary>Basic profile fields to replace; related sections remain unchanged.</summary>
+public sealed class UpdateCandidateRequest
+{
+    [Required, StringLength(255)] public string FullName { get; init; } = "";
+    [Required, EmailAddress, StringLength(255)] public string Email { get; init; } = "";
+    [Required, StringLength(255)] public string Phone { get; init; } = "";
+    [Required, StringLength(255)] public string Position { get; init; } = "";
+    [Required] public DateOnly? ApplicationDate { get; init; }
+    [Required, StringLength(255)] public string EducationLevel { get; init; } = "";
+}
 public sealed record CreatedCandidate(long Id, string CandidateCode);
 public sealed record CandidateSkill(string Skill, decimal YearsOfExperience, string CompanyName);
 public sealed record CandidateWorkHistory(string JobTitle, string CompanyName, DateOnly StartDate, DateOnly? EndDate, string? Description);

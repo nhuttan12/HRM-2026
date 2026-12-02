@@ -45,14 +45,51 @@
     }
   </div>
 
-  <lib-recruitment-batch-adding [opened]="showAddCanvas()" (closed)="showAddCanvas.set(false)" />
+  <lib-recruitment-batch-adding
+    [opened]="showAddCanvas()"
+    [proposal]="addMode() === 'proposal'"
+    [busy]="busy()"
+    (saved)="create($event)"
+    (closed)="showAddCanvas.set(false)"
+  />
 
   <lib-canvas
-    [opened]="showDetailCanvas()"
-    [title]="'Chi tiết đợt tuyển dụng'"
-    [width]="'100%'"
-    (closed)="onCloseDetailCanvas()"
+    [opened]="showProposalCanvas()"
+    title="Mở đợt tuyển dụng từ đề xuất"
+    width="100%"
+    (closed)="showProposalCanvas.set(false)"
   >
-    <lib-recruitment-batch-detail [data]="selectedBatch()" />
+    <p class="mb-4">Chọn một đề xuất chờ duyệt và nhập mã đợt tuyển dụng.</p>
+    <app-recruitment-batch-table
+      [data]="pendingProposals()"
+      [columns]="columns"
+      [loading]="loading()"
+      [(selectedData)]="proposalSelection"
+    />
+    <label class="mt-4 block"
+      >Mã đợt tuyển dụng *<input
+        class="mt-1 block w-full max-w-md rounded border p-2"
+        [(ngModel)]="batchCode"
+        maxlength="255"
+    /></label>
+    <button
+      class="mt-4 rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-40"
+      [disabled]="busy()"
+      (click)="openSelectedProposal()"
+    >
+      Mở đợt tuyển dụng
+    </button>
+  </lib-canvas>
+  <lib-canvas
+    [opened]="showDetailCanvas()"
+    title="Thông tin đợt tuyển dụng"
+    width="100%"
+    (closed)="showDetailCanvas.set(false)"
+  >
+    <app-recruitment-batch-table
+      [data]="selectedBatch()"
+      [columns]="columns"
+      [selectable]="false"
+    />
   </lib-canvas>
 </div>

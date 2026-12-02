@@ -45,6 +45,12 @@ public sealed class SessionService(IStoredProcedureExecutor procedures)
         await procedures.ExecuteAsync("dbo.Auth_RevokeSession", parameters, cancellationToken);
     }
 
+    public async Task<List<string>> GetPermissionsAsync(long userId, CancellationToken cancellationToken)
+    {
+        SqlParameter[] parameters = [new("@UserId", SqlDbType.BigInt) { Value = userId }];
+        return await procedures.QueryAsync("dbo.Auth_GetPermissions", reader => reader.GetString(0), parameters, cancellationToken);
+    }
+
     private static string? MapRole(DbDataReader reader) =>
         reader.IsDBNull(0) ? null : reader.GetString(0);
 }

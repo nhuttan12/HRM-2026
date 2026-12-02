@@ -375,6 +375,7 @@ BEGIN TRY
         (N'RecruitmentBatches.Write.All', N'Update all recruitment batches'),
         (N'RecruitmentBatches.Create', N'Create recruitment batches'),
         (N'RecruitmentBatches.Assign', N'Manage recruitment batch assignments'),
+        (N'Employees.Create', N'Create employee records through onboarding'),
         (N'Users.Manage', N'Manage application users'),
         (N'Roles.Manage', N'Manage roles and permission grants')
     ) AS permissions(Code, Description)
