@@ -52,6 +52,8 @@ public sealed class NegotiationService(IStoredProcedureExecutor procedures, ICon
 
     public bool Configured() => !string.IsNullOrWhiteSpace(config["Email:SmtpHost"]) &&
         !string.IsNullOrWhiteSpace(config["Email:From"]) &&
+        (!string.Equals(config["Email:SmtpHost"], "smtp.gmail.com", StringComparison.OrdinalIgnoreCase) ||
+         (!string.IsNullOrWhiteSpace(config["Email:SmtpUser"]) && !string.IsNullOrWhiteSpace(config["Email:SmtpPassword"]))) &&
         Uri.TryCreate(config["Email:PublicAppUrl"], UriKind.Absolute, out var uri) &&
         uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo) &&
         string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment);

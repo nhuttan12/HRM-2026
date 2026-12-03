@@ -13,6 +13,7 @@ export class NegotiationComponent {
   readonly batch = input.required<RecruitmentBatch>();
   private readonly api = inject(RecruitmentTrackingService);
   private readonly toast = inject(LibToastService);
+  private loadVersion = 0;
   readonly state = signal<NegotiationStatus | null>(null);
   readonly loading = signal(false);
   readonly busy = signal(false);
@@ -26,15 +27,34 @@ export class NegotiationComponent {
     failed: 'Không xác nhận được việc gửi', onboarded: 'Đã onboard',
   };
   constructor() {
-    effect(() => { const batch = this.batch().id; const candidate = this.candidate().id; void untracked(() => this.load(batch, candidate)); });
+    effect((onCleanup) => {
+      const batch = this.batch().id; const candidate = this.candidate().id;
+      let active = true;
+      let timer: ReturnType<typeof setTimeout>;
+      const poll = async (): Promise<void> => {
+        if (!this.busy() && !this.loading()) await this.load(batch, candidate, true);
+        if (active) timer = setTimeout(() => void poll(), 15000);
+      };
+      void untracked(() => this.load(batch, candidate));
+      timer = setTimeout(() => void poll(), 15000);
+      onCleanup(() => { active = false; clearTimeout(timer); });
+    });
   }
-  private async load(batchId: number, candidateId: number): Promise<void> {
-    this.loading.set(true);
-    try { const data = await this.api.negotiation(batchId, candidateId); if (this.batch().id === batchId && this.candidate().id === candidateId) this.state.set(data); }
-    catch { this.state.set(null); this.toast.error('Không thể tải thông tin đàm phán.'); }
-    finally { this.loading.set(false); }
+  private async load(batchId: number, candidateId: number, silent = false): Promise<void> {
+    const version = ++this.loadVersion;
+    if (!silent) this.loading.set(true);
+    try {
+      const data = await this.api.negotiation(batchId, candidateId);
+      if (version === this.loadVersion && (!silent || !this.busy()) && this.batch().id === batchId && this.candidate().id === candidateId) this.state.set(data);
+    }
+    catch {
+      if (!silent && version === this.loadVersion && this.batch().id === batchId && this.candidate().id === candidateId) { this.state.set(null); this.toast.error('Không thể tải thông tin đàm phán.'); }
+    }
+    finally { if (!silent && version === this.loadVersion && this.batch().id === batchId && this.candidate().id === candidateId) this.loading.set(false); }
   }
-  refresh(): void { if (!this.busy()) void this.load(this.batch().id, this.candidate().id); }
+  chooseResponse(value: string): void {
+    if (value === 'accepted' || value === 'declined') { this.response.set(value); this.responseOpen.set(true); }
+  }
   async openPreview(): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);

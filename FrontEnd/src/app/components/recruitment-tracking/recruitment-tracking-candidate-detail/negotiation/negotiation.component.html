@@ -12,10 +12,12 @@
       @if (info.responseSource === 'link') { <p><strong>Nguồn phản hồi:</strong> Ứng viên xác nhận qua liên kết</p> }
       @if (info.employeeCode) { <p><strong>Mã nhân viên:</strong> {{ info.employeeCode }}</p> }
     </div>
-    <div class="flex flex-wrap gap-2">
-      <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:opacity-40" [disabled]="busy() || !info.eligible || info.state === 'sending' || info.state === 'onboarded'" (click)="response.set(''); responseOpen.set(true)">Cập nhật trạng thái phản hồi</button>
-      <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:opacity-40" [disabled]="busy()" (click)="refresh()">Làm mới</button>
-    </div>
+    <label class="block text-sm font-semibold text-slate-700" for="manual-response">Ghi nhận phản hồi thủ công</label>
+    <select id="manual-response" class="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm disabled:opacity-40" [value]="response()" [disabled]="busy() || !info.eligible || info.state === 'sending' || info.state === 'onboarded'" (change)="chooseResponse($any($event.target).value)">
+      <option value="">Chọn phản hồi</option>
+      <option value="accepted">Ứng viên đồng ý</option>
+      <option value="declined">Ứng viên từ chối</option>
+    </select>
     @if (!info.eligible && info.state !== 'onboarded') { <p class="text-sm text-amber-700">Ứng viên cần đậu tất cả vòng và ở cột Đã tuyển trước khi gửi email.</p> }
     @if (info.state === 'failed') { <p class="text-sm text-amber-700">Việc gửi chưa được xác nhận. Kiểm tra hộp thư trước khi thử lại để tránh gửi trùng.</p> }
     @if (info.state === 'sending') { <p class="text-sm text-amber-700">Email đang được xử lý. Liên hệ quản trị viên nếu trạng thái không thay đổi.</p> }
@@ -40,7 +42,7 @@
   }
 </lib-canvas>
 
-<lib-canvas [opened]="responseOpen()" title="Ghi nhận phản hồi ứng viên" width="min(520px, 100%)" (closed)="responseOpen.set(false)">
+<lib-canvas [opened]="responseOpen()" title="Ghi nhận phản hồi ứng viên" width="min(520px, 100%)" (closed)="responseOpen.set(false); response.set('')">
   <div class="space-y-4">
     <p class="text-sm text-slate-600">Ghi nhận thủ công phản hồi bạn đã nhận từ ứng viên. Thao tác này không xác nhận rằng email đã được gửi.</p>
     <label for="candidate-response" class="block text-sm font-semibold text-slate-700">Phản hồi của ứng viên</label>

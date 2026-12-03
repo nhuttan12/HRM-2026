@@ -5,7 +5,7 @@
     [attr.inert]="desktopSidebarOpen() ? null : ''"
     [attr.aria-hidden]="!desktopSidebarOpen()"
   >
-    <div class="desktop-sidebar__content"><lib-sidebar /></div>
+    <div class="desktop-sidebar__content"><lib-sidebar [loggingOut]="loggingOut()" (logoutRequested)="logout()" /></div>
   </div>
 
   <button
@@ -24,7 +24,7 @@
     [attr.inert]="mobileSidebarOpen() ? null : ''"
     [attr.aria-hidden]="!mobileSidebarOpen()"
   >
-    <lib-sidebar [showClose]="true" (closeRequested)="mobileSidebarOpen.set(false)" />
+    <lib-sidebar [showClose]="true" [loggingOut]="loggingOut()" (closeRequested)="mobileSidebarOpen.set(false)" (logoutRequested)="logout()" />
   </div>
 
   <div class="flex min-w-0 flex-1 flex-col" [attr.inert]="mobileSidebarOpen() ? '' : null">
@@ -51,15 +51,6 @@
         <i class="pi pi-bars" aria-hidden="true"></i>
       </button>
       <span class="text-sm font-semibold text-surface-700 lg:hidden">HRM · Quản lý nhân sự</span>
-      <button
-        type="button"
-        class="ml-auto inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-surface-700 hover:bg-surface-100 disabled:opacity-50"
-        [disabled]="loggingOut()"
-        (click)="logout()"
-      >
-        <i class="pi pi-sign-out" aria-hidden="true"></i>
-        {{ loggingOut() ? 'Đang đăng xuất...' : 'Đăng xuất' }}
-      </button>
     </header>
     <main class="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
       <router-outlet />

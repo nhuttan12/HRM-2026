@@ -72,6 +72,18 @@
     />
   </nav>
 
+  <div class="shrink-0 px-3 pb-3">
+    <button
+      type="button"
+      class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-surface-700 hover:bg-surface-100 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-50"
+      [disabled]="loggingOut()"
+      (click)="logoutRequested.emit()"
+    >
+      <i class="pi pi-sign-out w-5 text-center text-surface-500" aria-hidden="true"></i>
+      {{ loggingOut() ? 'Đang đăng xuất...' : 'Đăng xuất' }}
+    </button>
+  </div>
+
   <!-- User -->
   <div class="shrink-0 border-t border-surface-200 p-3">
     <div

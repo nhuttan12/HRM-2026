@@ -12,7 +12,9 @@ import { LibTextComponent } from '../lib-text/lib-text.component';
 })
 export class LibSidebarComponent {
   readonly showClose = input(false);
+  readonly loggingOut = input(false);
   readonly closeRequested = output<void>();
+  readonly logoutRequested = output<void>();
   readonly menuItems: MenuItem[] = [
     {
       label: 'Ứng viên',

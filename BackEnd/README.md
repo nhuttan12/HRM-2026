@@ -28,7 +28,7 @@ Generate the signing key securely; use a secrets manager outside development. Us
 powershell -ExecutionPolicy Bypass -File .\scripts\scaffold.ps1
 ```
 
-The script reads `.env` for scaffolding; the running API still reads its connection string from .NET configuration (such as User Secrets), configured in step 3. Scaffold only after applying the schema scripts. Generated files may be overwritten on regeneration; do not edit them directly. Review the diff before using `--force`. The generated context is not yet registered or used by application features.
+In Development the API also reads `.env`; User Secrets, process environment variables and command-line arguments override it. `HRM_CONNECTION_STRING` maps to `ConnectionStrings:Hrm`. Outside Development, configure the application through environment variables or a secrets manager. Scaffold only after applying the schema scripts. Generated files may be overwritten on regeneration; do not edit them directly. Review the diff before using `--force`. The generated context is not yet registered or used by application features.
 
 5. Run `../Script/script.sql` against the `HRM_2026` database to install the application stored procedures. After that, the API calls these procedures through the injected stored procedure executor.
 
@@ -76,10 +76,10 @@ Apply `../Script/migrations/20261202-candidate-negotiation.sql` and `../Script/m
 
 The **Đàm phán ứng viên** tab lets an authorized recruiter preview and send an invitation only after all interview rounds are passed and the candidate is in the `hired` stage. The preview is read-only and comes from the same template as the actual email; the personal link is generated at send time. The backend refuses to send if the reviewed recipient or content has changed. The email addresses the candidate by name and contains an HTTPS link valid for 14 days. Opening the link alone does not record a response: the candidate must select accept or decline. The random, single-use token is stored only as a hash. The tab also lets an authorized recruiter record acceptance or refusal manually, including before email is sent; this is explicitly labeled as a manual entry, records the actor, and does not claim an email was sent. A manual response supersedes an outstanding confirmation link. An accepted candidate can be onboarded once, producing an employee record copied from the candidate. Sending and recording a response require the existing tracking permissions; onboarding additionally requires `Employees.Create`, which an Admin must grant explicitly. Existing role grants are not changed.
 
-Email is not configured by default. Set these values with User Secrets or a secrets manager, then restart the backend:
+Email is not configured by default. For local development copy the email keys from `.env.example` into the ignored `.env`, or set the following values with User Secrets or a secrets manager, then restart the backend:
 
 ```powershell
-dotnet user-secrets set 'Email:SmtpHost' '<smtp-host>'
+dotnet user-secrets set 'Email:SmtpHost' 'smtp.gmail.com'
 dotnet user-secrets set 'Email:SmtpPort' '587'
 dotnet user-secrets set 'Email:SmtpUser' '<smtp-user>'
 dotnet user-secrets set 'Email:SmtpPassword' '<smtp-password>'
@@ -87,7 +87,7 @@ dotnet user-secrets set 'Email:From' '<sender-email>'
 dotnet user-secrets set 'Email:PublicAppUrl' 'https://<public-frontend-origin>'
 ```
 
-The SMTP server must support STARTTLS. `PublicAppUrl` must be an HTTPS frontend URL accessible to candidates, with `/api` routed to the backend; localhost is not accessible to external candidates. The application does not monitor replies sent directly to the mailbox: it records acceptance or refusal through the confirmation link. A transport failure can leave delivery uncertain; check the mailbox before retrying. An interrupted request may leave the status `sending`, requiring administrative investigation. No email is sent merely by moving a card.
+Gmail uses port 587 with STARTTLS and requires authentication. Use a Google App Password where available (two-step verification is required), not the account password; Google Workspace policies may restrict this. The SMTP server must support STARTTLS. `PublicAppUrl` must be an HTTPS frontend URL accessible to candidates, with `/api` routed to the backend; localhost is not accessible to external candidates. The application does not monitor replies sent directly to the mailbox: it records acceptance or refusal through the confirmation link. A transport failure can leave delivery uncertain; check the mailbox before retrying. An interrupted request may leave the status `sending`, requiring administrative investigation. No email is sent merely by moving a card.
 
 Run `sqlcmd -S '.\SQLEXPRESS' -d HRM_2026 -E -b -f 65001 -i ../Script/verify-candidate-negotiation.sql` for the rollback-only database check. The API verification script simulates an invitation and does not send email; configure a dedicated test SMTP server and test recipient to verify real delivery.
 
